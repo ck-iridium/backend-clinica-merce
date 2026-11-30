@@ -295,7 +295,13 @@ export function useCopilotChat({
           },
           body: JSON.stringify({
             message: queryText,
-            history: updatedMessages.slice(1).map((msg) => ({ role: msg.role, content: msg.content })),
+            history: updatedMessages.slice(1).map((msg) => ({
+              role: msg.role,
+              content: msg.content
+                .replace(/<TICKET_DRAFT>[\s\S]*?<\/TICKET_DRAFT>/gi, '')
+                .replace(/\[\[TICKET_DRAFT\]\][\s\S]*?\[\[\/TICKET_DRAFT\]\]/gi, '')
+                .trim(),
+            })),
             user_name: firstName,
             user_role: role,
             language,
@@ -351,7 +357,10 @@ export function useCopilotChat({
       const shouldRefresh = data.updated_fields?.length > 0;
       const speechOnlyText =
         typeof responseText === 'string'
-          ? responseText.replace(/\[\[TICKET_DRAFT\]\][\s\S]*?\[\[\/TICKET_DRAFT\]\]/g, '').trim()
+          ? responseText
+              .replace(/<TICKET_DRAFT>[\s\S]*?<\/TICKET_DRAFT>/gi, '')
+              .replace(/\[\[TICKET_DRAFT\]\][\s\S]*?\[\[\/TICKET_DRAFT\]\]/gi, '')
+              .trim()
           : '';
       speakText(speechOnlyText, data.audio_response_base64);
 

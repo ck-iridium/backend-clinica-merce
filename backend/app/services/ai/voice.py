@@ -89,7 +89,15 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
             f"{text_clean}"
         )
 
-        response_voice = model_voice.generate_content(prompt_voice)
+        from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(model_voice.generate_content, prompt_voice)
+            try:
+                response_voice = future.result(timeout=10)
+            except FuturesTimeoutError:
+                logger.warning("Gemini TTS excedió el timeout de 10s; se usará síntesis del navegador.")
+                return None
 
         for candidate in response_voice.candidates:
             content = getattr(candidate, 'content', None)

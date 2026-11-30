@@ -366,14 +366,15 @@ def ai_webmaster_chat(request: schemas.AIChatRequest, db: Session = Depends(get_
         # Para el chat de texto de la UI:
         # Limpiar solamente las etiquetas de dirección de voz (como [warmly], [fast], [deliberate pause]),
         # pero PRESERVAR estrictamente [NAVIGATE:...], [OPTION:...], [Imagen adjunta: ...] y las URLs de imágenes
-        clean_text = re.sub(r'\[(?!(?:NAVIGATE|OPTION|Imagen adjunta|Image jointe|Attached image))\s*[^\]]+\]', '', brain_text, flags=re.IGNORECASE).strip()
+        clean_text = re.sub(r'\[\[?/?TICKET_DRAFT\]\]?|<\/?TICKET_DRAFT>', '', brain_text, flags=re.IGNORECASE)
+        clean_text = re.sub(r'\[(?!(?:NAVIGATE|OPTION|Imagen adjunta|Image jointe|Attached image))\s*[^\]]+\]', '', clean_text, flags=re.IGNORECASE).strip()
         clean_text = re.sub(r'[ \t]+', ' ', clean_text)
         if mode == "webmaster":
             # En modo webmaster, purgar cualquier etiqueta [NAVIGATE: ...] que pudiera haber emitido el LLM
             clean_text = re.sub(r'\[NAVIGATE:\s*[^\]]+\]', '', clean_text, flags=re.IGNORECASE).strip()
 
         if ticket_draft_data:
-            clean_text = f"{clean_text}\n\n[[TICKET_DRAFT]]{json.dumps(ticket_draft_data, ensure_ascii=False)}[[/TICKET_DRAFT]]"
+            clean_text = f"{clean_text}\n\n<TICKET_DRAFT>{json.dumps(ticket_draft_data, ensure_ascii=False)}</TICKET_DRAFT>"
 
         # Calcular acciones inteligentes restantes
         trial_remaining = None

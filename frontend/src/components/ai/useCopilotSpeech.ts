@@ -300,21 +300,41 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
             } else {
               source.connect(ctx.destination);
             }
-            
-            source.onended = () => {
+
+            let ended = false;
+            const finishPlayback = () => {
+              if (ended) return;
+              ended = true;
               if (activeSource === source) {
                 activeSource = null;
               }
               setIsSpeaking(false);
               if (onEndCallback) onEndCallback();
             };
-            
+
+            source.onended = finishPlayback;
+            const safetyMs = Math.max(1500, Math.ceil((buffer.duration || 3) * 1000) + 1200);
+            setTimeout(finishPlayback, safetyMs);
+
             activeSource = source;
-            source.start(0);
+            try {
+              source.start(0);
+            } catch (startErr) {
+              console.warn("AudioBufferSourceNode start error:", startErr);
+              finishPlayback();
+            }
           };
 
-          // Check if we need to resume suspended context
-          const resumePromise = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
+          // Evitar que ctx.resume() quede colgado si expiró el gesto de usuario tras una petición lenta
+          const resumePromise =
+            ctx.state === 'suspended'
+              ? Promise.race([
+                  ctx.resume(),
+                  new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('AudioContext resume timeout')), 1200)
+                  ),
+                ])
+              : Promise.resolve();
 
           resumePromise.then(() => {
             // Safari historically required callback-style decodeAudioData

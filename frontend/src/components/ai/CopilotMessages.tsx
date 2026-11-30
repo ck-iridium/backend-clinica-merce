@@ -73,17 +73,18 @@ export default function CopilotMessages({
       }
     }
 
-    // 2. Extraer borrador de ticket [[TICKET_DRAFT]]...[[/TICKET_DRAFT]]
+    // 2. Extraer borrador de ticket <TICKET_DRAFT>...</TICKET_DRAFT> (con fallback a [[TICKET_DRAFT]])
     let ticketDraft: TicketDraftPayload | null = null;
-    const ticketRegex = /\[\[TICKET_DRAFT\]\]([\s\S]*?)\[\[\/TICKET_DRAFT\]\]/i;
-    const ticketMatch = rawContent.match(ticketRegex);
+    const xmlTicketRegex = /<TICKET_DRAFT>([\s\S]*?)<\/TICKET_DRAFT>/i;
+    const bracketTicketRegex = /\[\[TICKET_DRAFT\]\]([\s\S]*?)\[\[\/TICKET_DRAFT\]\]/i;
+    const ticketMatch = rawContent.match(xmlTicketRegex) || rawContent.match(bracketTicketRegex);
     if (ticketMatch && ticketMatch[1]) {
       try {
         ticketDraft = JSON.parse(ticketMatch[1].trim());
       } catch (e) {
         console.warn('Error parsing ticket draft JSON:', e);
       }
-      rawContent = rawContent.replace(ticketRegex, '').trim();
+      rawContent = rawContent.replace(xmlTicketRegex, '').replace(bracketTicketRegex, '').trim();
     }
 
     // 3. Extraer opciones interactivas de botones [OPTION: Label | Value]
@@ -110,7 +111,12 @@ export default function CopilotMessages({
   const buildChatSnapshot = (upToIndex: number) => {
     return messages
       .slice(Math.max(0, upToIndex - 5), upToIndex + 1)
-      .map((m) => `${m.role === 'user' ? 'Tenant' : 'Copilot'}: ${m.content.replace(/\[\[TICKET_DRAFT\]\][\s\S]*?\[\[\/TICKET_DRAFT\]\]/g, '')}`)
+      .map(
+        (m) =>
+          `${m.role === 'user' ? 'Tenant' : 'Copilot'}: ${m.content
+            .replace(/<TICKET_DRAFT>[\s\S]*?<\/TICKET_DRAFT>/gi, '')
+            .replace(/\[\[TICKET_DRAFT\]\][\s\S]*?\[\[\/TICKET_DRAFT\]\]/gi, '')}`
+      )
       .join('\n')
       .slice(0, 2000);
   };
