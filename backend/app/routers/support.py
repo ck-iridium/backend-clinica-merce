@@ -134,12 +134,18 @@ def _verify_tenant_session(
             "is_super_admin": True,
         }
 
-    # Verificar pertenencia real del usuario al tenant en DB o en los metadatos firmados del JWT
+    # Verificar pertenencia real del usuario al tenant en DB (User o Profile) o en metadatos del JWT
     db_user = None
+    db_profile = None
     if user_id:
         db_user = (
             db.query(models.User)
             .filter(models.User.id == user_id, models.User.tenant_id == tenant_id)
+            .first()
+        )
+        db_profile = (
+            db.query(models.Profile)
+            .filter(models.Profile.id == user_id, models.Profile.tenant_id == tenant_id)
             .first()
         )
     if not db_user and email:
@@ -148,20 +154,32 @@ def _verify_tenant_session(
             .filter(func.lower(models.User.email) == email, models.User.tenant_id == tenant_id)
             .first()
         )
+    if not db_profile and email:
+        db_profile = (
+            db.query(models.Profile)
+            .filter(func.lower(models.Profile.email) == email, models.Profile.tenant_id == tenant_id)
+            .first()
+        )
 
-    if not db_user and token_tenant_id != tenant_id:
+    if not db_user and not db_profile and token_tenant_id != tenant_id:
         raise HTTPException(status_code=403, detail="Acceso denegado a los tickets de esta clínica.")
 
     resolved_role = (
-        (db_user.role if db_user and db_user.role else None)
+        (db_profile.role if db_profile and db_profile.role else None)
+        or (db_user.role if db_user and db_user.role else None)
         or jwt_role
         or "especialista"
     ).lower().strip()
 
+    resolved_name = (
+        (db_profile.full_name if db_profile and db_profile.full_name else None)
+        or full_name
+    )
+
     return {
-        "user_id": (db_user.id if db_user else None) or user_id,
-        "email": (db_user.email if db_user else None) or email,
-        "name": (db_user.full_name if db_user and db_user.full_name else None) or full_name,
+        "user_id": (db_profile.id if db_profile else None) or (db_user.id if db_user else None) or user_id,
+        "email": (db_profile.email if db_profile and db_profile.email else None) or (db_user.email if db_user else None) or email,
+        "name": resolved_name,
         "role": resolved_role,
         "is_super_admin": False,
     }
