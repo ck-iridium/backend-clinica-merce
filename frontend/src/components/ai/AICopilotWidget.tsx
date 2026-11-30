@@ -211,7 +211,7 @@ export default function AICopilotWidget() {
               messages={messages}
               isLoading={isLoading}
               messagesEndRef={messagesEndRef}
-              onSendMessage={handleSend}
+              onSendMessage={(msg) => handleSend(typeof msg === 'string' ? msg : undefined)}
               userAvatarUrl={userAvatar}
               userName={authUserName}
               language={language}
@@ -222,7 +222,7 @@ export default function AICopilotWidget() {
             <CopilotInputBar
               input={input}
               onInputChange={setInput}
-              onSend={handleSend}
+              onSend={() => handleSend()}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
               isLoading={isLoading}

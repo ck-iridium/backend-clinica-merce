@@ -116,11 +116,12 @@ export function useConciergeChat() {
   }, [audioLanguage, isListening, stopSpeaking, unlockAudioContext]);
 
   // 6. Enviar Mensaje al Backend de Concierge
-  const handleSend = async (textToSend?: string) => {
+  const handleSend = async (textToSend?: unknown) => {
     stopSpeaking();
     unlockAudioContext();
 
-    const queryText = (textToSend || input).trim();
+    const explicitText = typeof textToSend === 'string' ? textToSend.trim() : '';
+    const queryText = (explicitText || input).trim();
     if (!queryText || isLoading) return;
 
     setInput('');

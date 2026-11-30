@@ -154,7 +154,7 @@ export default function FrontEndConciergeWidget() {
               multiSelections={multiSelections}
               setMultiSelections={setMultiSelections}
               onOptionClick={handleOptionClick}
-              onSend={handleSend}
+              onSend={(msg) => handleSend(typeof msg === 'string' ? msg : undefined)}
               onNavigateUrl={handleNavigateUrl}
               chips={chips}
               messagesEndRef={messagesEndRef}

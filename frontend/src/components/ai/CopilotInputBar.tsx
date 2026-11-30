@@ -122,7 +122,6 @@ export default function CopilotInputBar({
 
       {/* Cápsula Unificada de Entrada */}
       <div
-        onPaste={onPaste}
         className="bg-stone-50 hover:bg-stone-50/80 border border-stone-200/80 focus-within:bg-white focus-within:border-[#FF6B00] focus-within:ring-2 focus-within:ring-[#FF6B00]/15 rounded-2xl p-2.5 transition-all flex flex-col gap-2 shadow-xs"
       >
         <textarea
@@ -182,7 +181,7 @@ export default function CopilotInputBar({
               size="sm"
             />
             <button
-              onClick={onSend}
+              onClick={() => onSend()}
               disabled={isLoading || isUploading || (!input.trim() && !attachedFile)}
               className={`flex h-8 w-8 items-center justify-center rounded-xl bg-stone-900 text-white transition-all duration-300 border border-stone-800 shadow-xs shrink-0 active:scale-95 ${
                 isLoading || isUploading || (!input.trim() && !attachedFile)

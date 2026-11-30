@@ -152,7 +152,7 @@ export function useCopilotChat({
                       ? JSON.stringify(m.content)
                       : String(m.content || '')),
             }))
-            .filter((m) => Boolean(m.content && m.content.trim()));
+            .filter((m) => Boolean(m.content && m.content.trim() && m.content !== '[object Object]'));
 
           if (sanitized.length > 0) {
             setMessages(sanitized);
@@ -266,10 +266,11 @@ export function useCopilotChat({
   };
 
   // 12. Enviar Mensaje
-  const handleSend = async (textToSend?: string) => {
+  const handleSend = async (textToSend?: unknown) => {
     stopSpeaking();
     unlockAudioContext();
-    let queryText = textToSend || input.trim();
+    const explicitText = typeof textToSend === 'string' ? textToSend.trim() : '';
+    let queryText = explicitText || input.trim();
     if (!queryText && !attachedFile) return;
     if (isLoading || isUploading) return;
 
@@ -302,19 +303,26 @@ export function useCopilotChat({
       return;
     }
 
-    const userMsg: Message = { role: 'user', content: String(queryText || '') };
+    const safeMessageContent = String(queryText || '');
+    const userMsg: Message = { role: 'user', content: safeMessageContent };
     const updatedMessages = [...messages, userMsg];
     setMessages(updatedMessages);
     setIsLoading(true);
 
     try {
       const sanitizedHistory = updatedMessages.slice(1).map((msg) => {
-        const safeText =
-          typeof msg?.content === 'string'
-            ? msg.content
-            : (msg?.content && typeof msg.content === 'object'
-                ? JSON.stringify(msg.content)
-                : String(msg?.content || ''));
+        let safeText = '';
+        if (typeof msg?.content === 'string') {
+          safeText = msg.content;
+        } else if (typeof msg?.content === 'number' || typeof msg?.content === 'boolean') {
+          safeText = String(msg.content);
+        } else {
+          try {
+            safeText = JSON.stringify(msg?.content) || '';
+          } catch {
+            safeText = '';
+          }
+        }
         return {
           role: msg.role === 'user' ? 'user' : 'model',
           content: safeText
@@ -334,7 +342,7 @@ export function useCopilotChat({
             Authorization: authToken ? `Bearer ${authToken}` : '',
           },
           body: JSON.stringify({
-            message: queryText,
+            message: safeMessageContent,
             history: sanitizedHistory,
             user_name: firstName,
             user_role: role,
