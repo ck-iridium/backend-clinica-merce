@@ -2,31 +2,13 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import {
   Inter,
-  Cormorant_Garamond,
   Playfair,
-  Montserrat,
-  Outfit,
-  Fredoka,
-  Cinzel,
-  DM_Serif_Display,
-  Plus_Jakarta_Sans,
-  DM_Sans,
-  Poppins,
-  Lato,
-  Syne,
 } from 'next/font/google';
 import { getFontVar } from '@/lib/fonts';
 
 const inter = Inter({ 
   subsets: ['latin'], 
   variable: '--font-inter-base',
-  display: 'swap',
-});
-
-const cormorantGaramond = Cormorant_Garamond({
-  weight: ['400', '600', '700'],
-  subsets: ['latin'],
-  variable: '--font-cormorant',
   display: 'swap',
 });
 
@@ -37,73 +19,7 @@ const playfair = Playfair({
   display: 'swap',
 });
 
-const montserrat = Montserrat({
-  subsets: ['latin'],
-  variable: '--font-montserrat',
-  display: 'swap',
-});
-
-const outfit = Outfit({
-  subsets: ['latin'],
-  variable: '--font-outfit',
-  display: 'swap',
-});
-
-const fredoka = Fredoka({
-  weight: ['400', '600'],
-  subsets: ['latin'],
-  variable: '--font-fredoka',
-  display: 'swap',
-});
-
-const cinzel = Cinzel({
-  weight: ['400', '700'],
-  subsets: ['latin'],
-  variable: '--font-cinzel',
-  display: 'swap',
-});
-
-const dmSerifDisplay = DM_Serif_Display({
-  weight: ['400'],
-  subsets: ['latin'],
-  variable: '--font-dm-serif',
-  display: 'swap',
-});
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  variable: '--font-plus-jakarta',
-  display: 'swap',
-});
-
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  variable: '--font-dm-sans',
-  display: 'swap',
-});
-
-const poppins = Poppins({
-  weight: ['400', '600'],
-  subsets: ['latin'],
-  variable: '--font-poppins',
-  display: 'swap',
-});
-
-const lato = Lato({
-  weight: ['400', '700'],
-  subsets: ['latin'],
-  variable: '--font-lato',
-  display: 'swap',
-});
-
-const syne = Syne({
-  weight: ['400', '700'],
-  subsets: ['latin'],
-  variable: '--font-syne',
-  display: 'swap',
-});
-
-const fontClasses = `${inter.variable} ${cormorantGaramond.variable} ${playfair.variable} ${montserrat.variable} ${outfit.variable} ${fredoka.variable} ${cinzel.variable} ${dmSerifDisplay.variable} ${plusJakartaSans.variable} ${dmSans.variable} ${poppins.variable} ${lato.variable} ${syne.variable}`;
+const fontClasses = `${inter.variable} ${playfair.variable}`;
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -458,6 +374,14 @@ export default async function RootLayout({
 
   return (
     <html lang="es" suppressHydrationWarning className={`${fontClasses} ${isDark && !isDashboardRoute ? 'dark' : ''}`}>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:wght@400;600;700&family=DM+Sans:wght@400;500;700&family=DM+Serif+Display&family=Fredoka:wght@400;600&family=Lato:wght@400;700&family=Montserrat:wght@400;600;700&family=Outfit:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700&family=Poppins:wght@400;600&family=Syne:wght@400;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body suppressHydrationWarning className="antialiased bg-background text-foreground flex flex-col min-h-screen">
         {!isDashboardRoute && <GoogleTagManager gtmId={gtmId} />}
         {localBusinessSchema && <JsonLd id="tenant-business-jsonld" data={localBusinessSchema} />}
