@@ -134,13 +134,36 @@ export function useCopilotChat({
     });
   }, [language, getWelcomeMessage]);
 
-  // 6. Cargar y guardar historial en sessionStorage
+  // 6. Cargar y guardar historial en sessionStorage (con sanitización defensiva de tipos)
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem('probookia_copilot_history');
-      if (saved) setMessages(JSON.parse(saved));
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          const sanitized: Message[] = parsed
+            .filter((m: any) => m && typeof m === 'object')
+            .map((m: any) => ({
+              role: (m.role === 'user' ? 'user' : 'model') as 'user' | 'model',
+              content:
+                typeof m.content === 'string'
+                  ? m.content
+                  : (m.content && typeof m.content === 'object'
+                      ? JSON.stringify(m.content)
+                      : String(m.content || '')),
+            }))
+            .filter((m) => Boolean(m.content && m.content.trim()));
+
+          if (sanitized.length > 0) {
+            setMessages(sanitized);
+          }
+        }
+      }
     } catch (e) {
       console.warn('Error al cargar historial del copilot:', e);
+      try {
+        sessionStorage.removeItem('probookia_copilot_history');
+      } catch (_) {}
     }
   }, []);
 
@@ -279,11 +302,28 @@ export function useCopilotChat({
       return;
     }
 
-    const updatedMessages = [...messages, { role: 'user', content: queryText } as Message];
+    const userMsg: Message = { role: 'user', content: String(queryText || '') };
+    const updatedMessages = [...messages, userMsg];
     setMessages(updatedMessages);
     setIsLoading(true);
 
     try {
+      const sanitizedHistory = updatedMessages.slice(1).map((msg) => {
+        const safeText =
+          typeof msg?.content === 'string'
+            ? msg.content
+            : (msg?.content && typeof msg.content === 'object'
+                ? JSON.stringify(msg.content)
+                : String(msg?.content || ''));
+        return {
+          role: msg.role === 'user' ? 'user' : 'model',
+          content: safeText
+            .replace(/<TICKET_DRAFT>[\s\S]*?<\/TICKET_DRAFT>/gi, '')
+            .replace(/\[\[TICKET_DRAFT\]\][\s\S]*?\[\[\/TICKET_DRAFT\]\]/gi, '')
+            .trim(),
+        };
+      });
+
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/tenant/ai/chat`,
         {
@@ -295,13 +335,7 @@ export function useCopilotChat({
           },
           body: JSON.stringify({
             message: queryText,
-            history: updatedMessages.slice(1).map((msg) => ({
-              role: msg.role,
-              content: msg.content
-                .replace(/<TICKET_DRAFT>[\s\S]*?<\/TICKET_DRAFT>/gi, '')
-                .replace(/\[\[TICKET_DRAFT\]\][\s\S]*?\[\[\/TICKET_DRAFT\]\]/gi, '')
-                .trim(),
-            })),
+            history: sanitizedHistory,
             user_name: firstName,
             user_role: role,
             language,
@@ -334,10 +368,16 @@ export function useCopilotChat({
 
       updateLimitsAfterResponse(data);
 
-      let responseText = data.response || '';
+      let responseText =
+        typeof data?.response === 'string'
+          ? data.response
+          : (data?.response && typeof data.response === 'object'
+              ? JSON.stringify(data.response)
+              : String(data?.response || ''));
+
       let targetRoute: string | null = data.redirect_url || null;
       try {
-        const parsed = JSON.parse(data.response);
+        const parsed = JSON.parse(responseText);
         if (parsed?.action === 'navigate' && parsed.route) {
           responseText = parsed.message || `Con gusto. Dirigiéndonos a ${parsed.route}...`;
           targetRoute = parsed.route;
@@ -346,7 +386,7 @@ export function useCopilotChat({
 
       // Comandos [NAVIGATE: route?hint=selector] en texto plano
       const navigateRegex = /\[NAVIGATE:\s*([^\]]+)\]/i;
-      const navMatch = typeof responseText === 'string' ? responseText.match(navigateRegex) : null;
+      const navMatch = responseText.match(navigateRegex);
       if (navMatch && navMatch[1]) {
         targetRoute = navMatch[1].trim();
         responseText = responseText.replace(/\[NAVIGATE:\s*[^\]]+\]/gi, '').trim();

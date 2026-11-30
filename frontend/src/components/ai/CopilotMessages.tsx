@@ -45,8 +45,13 @@ export default function CopilotMessages({
   const [zoomImageName, setZoomImageName] = useState<string>('');
 
   // Función para parsear texto del mensaje, extraer opciones y detectar imágenes adjuntas
-  const parseMessage = (content: string): ParsedMessageResult => {
-    let rawContent = content || '';
+  const parseMessage = (content: any): ParsedMessageResult => {
+    let rawContent =
+      typeof content === 'string'
+        ? content
+        : (content && typeof content === 'object'
+            ? JSON.stringify(content)
+            : (content ? String(content) : ''));
     let attachedImage: { name: string; url: string } | null = null;
 
     // 1. Detectar imagen adjunta con formato institucional
@@ -111,12 +116,17 @@ export default function CopilotMessages({
   const buildChatSnapshot = (upToIndex: number) => {
     return messages
       .slice(Math.max(0, upToIndex - 5), upToIndex + 1)
-      .map(
-        (m) =>
-          `${m.role === 'user' ? 'Tenant' : 'Copilot'}: ${m.content
-            .replace(/<TICKET_DRAFT>[\s\S]*?<\/TICKET_DRAFT>/gi, '')
-            .replace(/\[\[TICKET_DRAFT\]\][\s\S]*?\[\[\/TICKET_DRAFT\]\]/gi, '')}`
-      )
+      .map((m) => {
+        const text =
+          typeof m?.content === 'string'
+            ? m.content
+            : (m?.content && typeof m.content === 'object'
+                ? JSON.stringify(m.content)
+                : String(m?.content || ''));
+        return `${m.role === 'user' ? 'Tenant' : 'Copilot'}: ${text
+          .replace(/<TICKET_DRAFT>[\s\S]*?<\/TICKET_DRAFT>/gi, '')
+          .replace(/\[\[TICKET_DRAFT\]\][\s\S]*?\[\[\/TICKET_DRAFT\]\]/gi, '')}`;
+      })
       .join('\n')
       .slice(0, 2000);
   };
