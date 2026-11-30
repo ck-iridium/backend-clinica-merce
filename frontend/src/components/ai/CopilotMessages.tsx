@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, RefObject } from 'react';
-import { Bot, User, ZoomIn, ExternalLink, X, Sparkles } from 'lucide-react';
+import { Bot, ZoomIn, ExternalLink, X, Lightbulb, Wrench, MessageCircle } from 'lucide-react';
 import ChromaticOrb from './ChromaticOrb';
+import SupportTicketDraftCard, { TicketDraftPayload } from './SupportTicketDraftCard';
 
 interface Message {
   role: 'user' | 'model';
@@ -16,6 +17,8 @@ interface CopilotMessagesProps {
   onSendMessage?: (text: string) => void;
   userAvatarUrl?: string | null;
   userName?: string | null;
+  language?: string;
+  planType?: string | null;
 }
 
 interface ParsedMessageResult {
@@ -25,6 +28,7 @@ interface ParsedMessageResult {
     name: string;
     url: string;
   } | null;
+  ticketDraft: TicketDraftPayload | null;
 }
 
 export default function CopilotMessages({
@@ -34,6 +38,8 @@ export default function CopilotMessages({
   onSendMessage,
   userAvatarUrl,
   userName,
+  language = 'es',
+  planType,
 }: CopilotMessagesProps) {
   const [zoomImageUrl, setZoomImageUrl] = useState<string | null>(null);
   const [zoomImageName, setZoomImageName] = useState<string>('');
@@ -67,7 +73,20 @@ export default function CopilotMessages({
       }
     }
 
-    // 2. Extraer opciones interactivas de botones [OPTION: Label | Value]
+    // 2. Extraer borrador de ticket [[TICKET_DRAFT]]...[[/TICKET_DRAFT]]
+    let ticketDraft: TicketDraftPayload | null = null;
+    const ticketRegex = /\[\[TICKET_DRAFT\]\]([\s\S]*?)\[\[\/TICKET_DRAFT\]\]/i;
+    const ticketMatch = rawContent.match(ticketRegex);
+    if (ticketMatch && ticketMatch[1]) {
+      try {
+        ticketDraft = JSON.parse(ticketMatch[1].trim());
+      } catch (e) {
+        console.warn('Error parsing ticket draft JSON:', e);
+      }
+      rawContent = rawContent.replace(ticketRegex, '').trim();
+    }
+
+    // 3. Extraer opciones interactivas de botones [OPTION: Label | Value]
     const options: { label: string; value: string }[] = [];
     const optionRegex = /\[OPTION:\s*([^|\]]+)\s*\|\s*([^\]]+)\]/g;
     let match;
@@ -84,15 +103,34 @@ export default function CopilotMessages({
       text: cleanText,
       options,
       attachedImage,
+      ticketDraft,
     };
   };
+
+  const buildChatSnapshot = (upToIndex: number) => {
+    return messages
+      .slice(Math.max(0, upToIndex - 5), upToIndex + 1)
+      .map((m) => `${m.role === 'user' ? 'Tenant' : 'Copilot'}: ${m.content.replace(/\[\[TICKET_DRAFT\]\][\s\S]*?\[\[\/TICKET_DRAFT\]\]/g, '')}`)
+      .join('\n')
+      .slice(0, 2000);
+  };
+
+  const vipWhatsappRaw = process.env.NEXT_PUBLIC_VIP_WHATSAPP || process.env.NEXT_PUBLIC_BIZUM_PHONE || '+34630338538';
+  const vipWhatsappClean = vipWhatsappRaw.replace(/[^0-9]/g, '');
+  const vipWhatsappUrl = `https://wa.me/${vipWhatsappClean}?text=${encodeURIComponent(
+    language === 'fr'
+      ? `Bonjour Juan, j'ai besoin d'une assistance VIP directe sur ProBookia.`
+      : language === 'en'
+      ? `Hi Juan, I need direct VIP support on ProBookia.`
+      : `Hola Juan, soy cliente Plan Élite y necesito soporte VIP directo en ProBookia.`
+  )}`;
 
   return (
     <>
       <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FAFAFA] hide-scroll select-text">
         {messages.map((msg, index) => {
           const isAI = msg.role === 'model';
-          const { text, options, attachedImage } = parseMessage(msg.content);
+          const { text, options, attachedImage, ticketDraft } = parseMessage(msg.content);
 
           const cleanDisplayName =
             userName?.replace(/^Modo Soporte:\s*/i, '').trim() || 'Tú';
@@ -177,6 +215,81 @@ export default function CopilotMessages({
                   {/* Texto limpio del mensaje */}
                   {text && <div className="whitespace-pre-wrap">{text}</div>}
                 </div>
+
+                {isAI && ticketDraft && (
+                  <SupportTicketDraftCard
+                    draft={ticketDraft}
+                    language={language}
+                    userName={userName}
+                    chatContext={buildChatSnapshot(index)}
+                  />
+                )}
+
+                {isAI && index === 0 && messages.length === 1 && (
+                  <div className="flex flex-wrap gap-1.5 mt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSendMessage?.(
+                          language === 'fr'
+                            ? 'Je souhaite suggérer une nouvelle fonctionnalité'
+                            : language === 'en'
+                            ? 'I would like to suggest a new feature'
+                            : 'Quiero sugerir una nueva función para ProBookia'
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 text-[11px] font-medium text-amber-900 hover:bg-amber-100/70 transition-colors"
+                    >
+                      <Lightbulb size={12} className="text-[#FF6B00] shrink-0" />
+                      <span>
+                        {language === 'fr'
+                          ? 'Suggérer une fonction'
+                          : language === 'en'
+                          ? 'Suggest a feature'
+                          : 'Sugerir nueva función'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSendMessage?.(
+                          language === 'fr'
+                            ? "J'ai un problème technique et j'ai besoin d'aide"
+                            : language === 'en'
+                            ? 'I have a technical issue and need support'
+                            : 'Tengo un problema técnico y necesito abrir un ticket'
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-stone-200/90 bg-white text-[11px] font-medium text-stone-700 hover:border-stone-300 hover:bg-stone-50 transition-colors"
+                    >
+                      <Wrench size={12} className="text-stone-500 shrink-0" />
+                      <span>
+                        {language === 'fr'
+                          ? 'Signaler un problème'
+                          : language === 'en'
+                          ? 'Report an issue'
+                          : 'Reportar problema'}
+                      </span>
+                    </button>
+                    {planType === 'gold' && (
+                      <a
+                        href={vipWhatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#D4AF37]/40 bg-stone-900 text-[11px] font-medium text-[#FAF8F2] hover:bg-stone-800 transition-colors"
+                      >
+                        <MessageCircle size={12} className="text-[#D4AF37] shrink-0" />
+                        <span>
+                          {language === 'fr'
+                            ? 'WhatsApp VIP Direct'
+                            : language === 'en'
+                            ? 'VIP Direct WhatsApp'
+                            : 'Soporte VIP WhatsApp'}
+                        </span>
+                      </a>
+                    )}
+                  </div>
+                )}
 
                 {isAI && options.length > 0 && (
                   <div className="flex flex-col gap-1.5 mt-1 w-full">

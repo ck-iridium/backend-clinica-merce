@@ -1,6 +1,6 @@
 "use client"
 
-import { Building, Activity, DollarSign, Settings, LogOut, User, Globe, FileText } from 'lucide-react'
+import { Building, Activity, DollarSign, Settings, LogOut, User, Globe, FileText, LifeBuoy } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
@@ -31,6 +31,7 @@ export default function SuperAdminSidebar({ activeTab, setActiveTab }: SuperAdmi
 
   const navItems = [
     { id: 'tenants', label: 'Compañías', icon: Building },
+    { id: 'tickets', label: 'Soporte y Sugerencias', icon: LifeBuoy },
     { id: 'analytics', label: 'Rendimiento', icon: Activity },
     { id: 'finance', label: 'Facturación', icon: DollarSign },
     { id: 'settings', label: 'Configuración Global', icon: Settings },

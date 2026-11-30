@@ -1,5 +1,6 @@
 import logging
 import re
+import json
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 import google.generativeai as genai
@@ -234,12 +235,21 @@ def ai_webmaster_chat(request: schemas.AIChatRequest, db: Session = Depends(get_
         # 2. Identificar qué campos/parámetros fueron modificados examinando los eventos de llamada a funciones
         updated_fields = []
         redirect_url = None
-        for message in chat.history:
+        ticket_draft_data = None
+        for message in chat.history[len(history_parts):]:
             for part in message.parts:
                 fn_call = getattr(part, 'function_call', None)
                 if fn_call:
                     name = fn_call.name
-                    if name == "update_landing_config":
+                    if name == "preparar_ticket_soporte":
+                        args = fn_call.args or {}
+                        ticket_draft_data = {
+                            "ticket_type": str(args.get("tipo", "bug")),
+                            "title": str(args.get("titulo", "")),
+                            "description": str(args.get("descripcion", "")),
+                            "priority": str(args.get("prioridad", "medium")),
+                        }
+                    elif name == "update_landing_config":
                         args = fn_call.args
                         updated_fields.extend(args.keys())
                     elif name == "update_tenant_branding":
@@ -361,6 +371,9 @@ def ai_webmaster_chat(request: schemas.AIChatRequest, db: Session = Depends(get_
         if mode == "webmaster":
             # En modo webmaster, purgar cualquier etiqueta [NAVIGATE: ...] que pudiera haber emitido el LLM
             clean_text = re.sub(r'\[NAVIGATE:\s*[^\]]+\]', '', clean_text, flags=re.IGNORECASE).strip()
+
+        if ticket_draft_data:
+            clean_text = f"{clean_text}\n\n[[TICKET_DRAFT]]{json.dumps(ticket_draft_data, ensure_ascii=False)}[[/TICKET_DRAFT]]"
 
         # Calcular acciones inteligentes restantes
         trial_remaining = None

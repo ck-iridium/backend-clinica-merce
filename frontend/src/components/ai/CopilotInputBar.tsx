@@ -196,6 +196,27 @@ export default function CopilotInputBar({
           </div>
         </div>
       </div>
+
+      {/* Micro-invitación visible para sugerencias de funciones */}
+      <button
+        type="button"
+        onClick={() =>
+          onInputChange(
+            language === 'fr'
+              ? 'Je souhaite ajouter cette fonctionnalité : '
+              : language === 'en'
+              ? 'I would love to suggest a new feature: '
+              : 'Echo en falta esta función: '
+          )
+        }
+        className="text-[10.5px] text-stone-400 hover:text-[#FF6B00] transition-colors text-left px-1 truncate"
+      >
+        {language === 'fr'
+          ? '💡 Il vous manque une fonction ? Demandez-la ici au copilote.'
+          : language === 'en'
+          ? '💡 Missing a feature? Ask the copilot to request it.'
+          : '💡 ¿Echas en falta alguna función? Pídesela al copiloto.'}
+      </button>
     </div>
   );
 }

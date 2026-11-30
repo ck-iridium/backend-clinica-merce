@@ -16,6 +16,7 @@ import SaaSGlobalSettings from './components/SaaSGlobalSettings';
 import SaaSAnalytics from './components/SaaSAnalytics';
 import SaaSFinance from './components/SaaSFinance';
 import SaaSCMSManager from './components/SaaSCMSManager';
+import SaaSSupportManager from './components/SaaSSupportManager';
 import CreateTenantModal from './components/CreateTenantModal';
 
 interface Tenant {
@@ -339,6 +340,12 @@ export default function SuperAdminPage() {
                   <ChevronRight className="w-3 h-3 text-stone-300" />
                   <span className="text-[#d4af37] font-bold">Facturación Global</span>
                 </>
+              ) : activeTab === 'tickets' ? (
+                <>
+                  <span>Soporte</span>
+                  <ChevronRight className="w-3 h-3 text-stone-300" />
+                  <span className="text-[#d4af37] font-bold">Mesa de Ayuda & Roadmap</span>
+                </>
               ) : (
                 <>
                   <span>Inquilinos</span>
@@ -358,7 +365,9 @@ export default function SuperAdminPage() {
                       ? 'Rendimiento y Métricas del Sistema'
                       : activeTab === 'finance'
                         ? 'Finanzas y Control de Ingresos'
-                        : 'Backoffice Master'}
+                        : activeTab === 'tickets'
+                          ? 'Mesa de Ayuda & Sugerencias'
+                          : 'Backoffice Master'}
             </h1>
           </div>
 
@@ -399,6 +408,8 @@ export default function SuperAdminPage() {
           <SaaSAnalytics tenants={tenants} />
         ) : activeTab === 'finance' ? (
           <SaaSFinance tenants={tenants} />
+        ) : activeTab === 'tickets' ? (
+          <SaaSSupportManager accessToken={user?.access_token || ''} />
         ) : (
           <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
             {/* Listado Modular */}

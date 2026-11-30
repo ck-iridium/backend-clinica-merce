@@ -732,6 +732,25 @@ class AuthorizedTerminal(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
+class SupportTicket(Base):
+    __tablename__ = "support_tickets"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id = Column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String(36), nullable=True)
+    user_email = Column(String(255), nullable=True)
+    user_name = Column(String(255), nullable=True)
+    ticket_type = Column(String(30), default="bug", nullable=False)  # 'bug' | 'feature_request' | 'question'
+    title = Column(String(200), nullable=False)
+    description = Column(Text, nullable=False)
+    priority = Column(String(20), default="medium", nullable=False)  # 'low' | 'medium' | 'high' | 'urgent'
+    status = Column(String(30), default="pending", nullable=False)  # 'pending' | 'in_progress' | 'planned' | 'resolved' | 'closed'
+    screen_context = Column(String(255), nullable=True)
+    chat_context = Column(Text, nullable=True)
+    admin_notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
 
 
 

@@ -36,6 +36,7 @@ from .categories import (
 from .appointments import get_daily_appointments
 from .help import consultar_manual_ayuda
 from .images import generar_imagen, generar_imagen_servicio
+from .support import preparar_ticket_soporte
 
 # Lista de herramientas unificada disponible para Gemini
 AGENT_TOOLS = [
@@ -71,5 +72,6 @@ AGENT_TOOLS = [
     list_all_services,
     consultar_manual_ayuda,
     generar_imagen,
-    generar_imagen_servicio
+    generar_imagen_servicio,
+    preparar_ticket_soporte
 ]

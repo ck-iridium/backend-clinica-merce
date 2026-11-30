@@ -214,6 +214,8 @@ export default function AICopilotWidget() {
               onSendMessage={handleSend}
               userAvatarUrl={userAvatar}
               userName={authUserName}
+              language={language}
+              planType={planType}
             />
 
             {/* Barra de Entrada */}

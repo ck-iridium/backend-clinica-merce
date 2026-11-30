@@ -57,10 +57,10 @@ export function useCopilotChat({
 
   const getWelcomeMessage = useCallback(() => {
     return language === 'fr'
-      ? 'Bonjour, je suis votre Copilote ProBookia. Dites-moi où vous souhaitez naviguer ou quel traitement vous souhaitez créer.'
+      ? 'Bonjour ! Je suis votre Copilote ProBookia. Dites-moi ce que vous voulez faire, ou si vous avez un problème ou une idée d\'amélioration.'
       : language === 'en'
-      ? 'Hello, I am your ProBookia Copilot. Tell me where you want to navigate or what service you want to create.'
-      : 'Hola, soy tu Co-Piloto ProBookia. Dime a qué sección del panel deseas ir o qué tratamiento quieres crear hoy.';
+      ? 'Hi! I am your ProBookia Copilot. Tell me what you need, or let me know if you spotted an issue or want to suggest a new feature.'
+      : '¡Hola! Soy tu Co-Piloto de ProBookia. Dime qué necesitas hacer, adónde ir, o si echas en falta alguna función o tienes algún problema.';
   }, [language]);
 
   const [messages, setMessages] = useState<Message[]>([
@@ -349,7 +349,11 @@ export function useCopilotChat({
       setMessages((prev) => [...prev, { role: 'model', content: responseText }]);
 
       const shouldRefresh = data.updated_fields?.length > 0;
-      speakText(responseText, data.audio_response_base64);
+      const speechOnlyText =
+        typeof responseText === 'string'
+          ? responseText.replace(/\[\[TICKET_DRAFT\]\][\s\S]*?\[\[\/TICKET_DRAFT\]\]/g, '').trim()
+          : '';
+      speakText(speechOnlyText, data.audio_response_base64);
 
       if (targetRoute) {
         try {
