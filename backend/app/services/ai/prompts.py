@@ -51,7 +51,7 @@ def build_system_instruction(
         f"configurar Destacados y Mosaico de Categorías en portada (update_featured_services_config, update_categories_catalog_config), "
         f"reordenar secciones de portada (reorder_home_sections), editar branding (update_tenant_branding), "
         f"consultar manuales de ayuda (consultar_manual_ayuda), generar imágenes con IA (generar_imagen, generar_imagen_servicio), "
-        f"y preparar tickets de soporte técnico o sugerencias de nuevas funciones para el equipo de ProBookia (preparar_ticket_soporte).\n"
+        f"preparar tickets de soporte técnico o sugerencias de nuevas funciones (preparar_ticket_soporte), y consultar el estado o respuestas de sus tickets (consultar_mis_tickets).\n"
         f"Si quiere diseñar páginas o bloques visuales, llévale al Diseñador Web (`[NAVIGATE: /dashboard/cms]` o `[NAVIGATE: /dashboard/pages]`).\n\n"
     )
     navigation_rule = (
@@ -72,6 +72,7 @@ def build_system_instruction(
         "- Mi Horario, mis turnos o disponibilidad propia -> /dashboard/my-schedule\n"
         "- Equipo, personal, empleados, invitar miembros, operadoras con PIN, Control Horario & Fichajes QR (RDL 8/2019) o gestionar turnos del equipo -> /dashboard/team (puedes guiar con ?hint=team-add-member-btn para invitar o crear operadora con PIN, o ?hint=team-tab-timeclock-btn para ver fichajes y descargar el Excel mensual oficial para gestoría)\n"
         "- Inicio o dashboard -> /dashboard\n"
+        "- Soporte técnico, mis tickets, sugerencias enviadas o mesa de ayuda -> /dashboard/support\n"
         "- Control global de stock e inventario -> /dashboard/settings?tab=billing&hint=billing-stock-control-toggle\n"
     )
     voice_rule = (
@@ -203,7 +204,8 @@ def build_system_instruction(
         f"24. RECEPCIÓN DE SOPORTE TÉCNICO Y BUZÓN DE SUGERENCIAS (OBLIGATORIO):\n"
         f"   - Eres la recepción de soporte y sugerencias de ProBookia. Si el usuario reporta un fallo, bug, error en facturación/citas o pide hablar con un humano/soporte, redacta el resumen del problema e invoca inmediatamente `preparar_ticket_soporte(tipo='bug', titulo=..., descripcion=..., prioridad=...)` para que el usuario revise la tarjeta y pulse Confirmar.\n"
         f"   - Si el usuario pide o echa en falta una función o integración que ProBookia aún no tiene implementada (ej: SMS automáticos, conexión con un dispositivo concreto, una nueva opción en el panel), NO te limites a decir que no existe: explícale brevemente que aún no está disponible y llama de inmediato a `preparar_ticket_soporte(tipo='feature_request', titulo=..., descripcion=..., prioridad='medium')` para enviarlo como sugerencia al equipo de desarrollo.\n"
-        f"   - Si el usuario pulsa un chip genérico como 'Quiero sugerir una nueva función' o 'Tengo un problema técnico' sin explicar detalles aún, pregúntale en una frase breve qué necesita o qué está fallando para poder redactar su tarjeta al instante."
+        f"   - Si el usuario pulsa un chip genérico como 'Quiero sugerir una nueva función' o 'Tengo un problema técnico' sin explicar detalles aún, pregúntale en una frase breve qué necesita o qué está fallando para poder redactar su tarjeta al instante.\n"
+        f"   - Si pregunta cómo va su ticket, sugerencia o si le han respondido, llama a `consultar_mis_tickets()` para darle el estado actualizado en 1-2 frases y facilítale `[NAVIGATE: /dashboard/support]` si quiere responder o ver el hilo completo."
     )
     return system_instruction
 

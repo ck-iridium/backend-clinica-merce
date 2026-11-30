@@ -8,8 +8,9 @@ import {
   Database, Image as ImageIcon, Globe, Tag,
   ShieldCheck, User, LogOut, Search, ChevronRight,
   MoreHorizontal, Briefcase, FileText, CreditCard, MapPin, Clock, ShieldAlert,
-  QrCode, Lock
+  QrCode, Lock, LifeBuoy
 } from 'lucide-react';
+import { getSupportSessionContext } from '@/lib/support-auth';
 
 function getCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;
@@ -129,6 +130,41 @@ export default function DashboardSidebar({
   const [isEmbedded, setIsEmbedded] = useState(false);
   const [isImpersonating, setIsImpersonating] = useState(false);
   const [impersonateTenantName, setImpersonateTenantName] = useState('');
+  const [unreadSupportCount, setUnreadSupportCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const fetchUnreadSupport = async () => {
+      try {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        const { tenantId, authToken } = await getSupportSessionContext();
+        if (!tenantId || !authToken) return;
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+        const res = await fetch(`${apiUrl}/api/support/tickets/unread-count`, {
+          headers: {
+            'X-Tenant-ID': tenantId,
+            Authorization: `Bearer ${authToken}`,
+          },
+        });
+        if (res.ok && active) {
+          const data = await res.json();
+          setUnreadSupportCount(Number(data?.unread_count || 0));
+        }
+      } catch {
+        // silent poll failure
+      }
+    };
+
+    fetchUnreadSupport();
+    const onUpdated = () => fetchUnreadSupport();
+    window.addEventListener('support-tickets-updated', onUpdated);
+    const interval = setInterval(fetchUnreadSupport, 60000);
+    return () => {
+      active = false;
+      window.removeEventListener('support-tickets-updated', onUpdated);
+      clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
     setMounted(true);
@@ -568,6 +604,30 @@ export default function DashboardSidebar({
               </div>
             )}
 
+            {/* Acceso directo a Mesa de Ayuda & Sugerencias */}
+            <div className="flex justify-center">
+              <Link
+                href="/dashboard/support"
+                title="Mesa de Ayuda & Sugerencias"
+                className={`group/item relative w-10 h-10 flex items-center justify-center rounded-2xl transition-all outline-none active:scale-95 ${
+                  pathname?.startsWith('/dashboard/support')
+                    ? 'bg-stone-800 text-white shadow-md'
+                    : 'text-stone-500 hover:text-white hover:bg-stone-900'
+                }`}
+              >
+                <LifeBuoy size={19} strokeWidth={1.75} />
+                {unreadSupportCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF6B00] opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FF6B00] border border-stone-950" />
+                  </span>
+                )}
+                <span className="absolute left-full top-1/2 -translate-y-1/2 ml-5 px-3.5 py-2 bg-stone-900 text-white text-[11px] font-bold rounded-xl opacity-0 invisible group-hover/item:opacity-100 group-hover/item:visible transition-all duration-200 whitespace-nowrap z-[110] shadow-2xl border border-stone-800 pointer-events-none">
+                  Mesa de Ayuda {unreadSupportCount > 0 ? `(${unreadSupportCount})` : ''}
+                </span>
+              </Link>
+            </div>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -647,6 +707,17 @@ export default function DashboardSidebar({
                 <DropdownMenuItem onClick={() => router.push('/dashboard/profile')} className="flex items-center gap-3 px-4 py-3 rounded-xl focus:bg-stone-800 focus:text-white cursor-pointer">
                   <User size={16} />
                   <span className="font-bold text-sm">{t('dashboard.menu.profile')}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push('/dashboard/support')} className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl focus:bg-stone-800 focus:text-white cursor-pointer">
+                  <span className="flex items-center gap-3">
+                    <LifeBuoy size={16} />
+                    <span className="font-bold text-sm">Mesa de Ayuda</span>
+                  </span>
+                  {unreadSupportCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#FF6B00] text-white text-[10px] font-bold">
+                      {unreadSupportCount}
+                    </span>
+                  )}
                 </DropdownMenuItem>
                 {(role?.toLowerCase() === 'admin' || role?.toLowerCase() === 'administrador') && (
                   <DropdownMenuItem onClick={() => router.push('/dashboard/settings?tab=subscription')} className="flex items-center gap-3 px-4 py-3 rounded-xl focus:bg-stone-800 focus:text-white cursor-pointer text-orange-400 focus:text-orange-300 focus:bg-stone-800">

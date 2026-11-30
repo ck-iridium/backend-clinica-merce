@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Lightbulb, Wrench, CheckCircle2, Pencil, X, Send, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { Lightbulb, Wrench, CheckCircle2, Pencil, X, Send, Loader2, ArrowUpRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { getSupportSessionContext } from '@/lib/support-auth';
 
 export interface TicketDraftPayload {
   ticket_type: 'bug' | 'feature_request' | 'question' | string;
@@ -19,14 +21,6 @@ interface SupportTicketDraftCardProps {
   language: string;
   userName?: string | null;
   chatContext?: string;
-}
-
-function getCookie(name: string): string | null {
-  if (typeof document === 'undefined') return null;
-  const value = `; ${document.cookie}`;
-  const parts = value.split(`; ${name}=`);
-  if (parts.length === 2) return parts.pop()?.split(';').shift() || null;
-  return null;
 }
 
 export default function SupportTicketDraftCard({
@@ -55,18 +49,7 @@ export default function SupportTicketDraftCard({
       return;
     }
 
-    let tenantId = getCookie('tenant_id') || '';
-    let authToken = '';
-    let userEmail = '';
-    try {
-      const userSession = localStorage.getItem('user');
-      if (userSession) {
-        const parsed = JSON.parse(userSession);
-        if (!tenantId) tenantId = parsed.tenant_id || '';
-        authToken = parsed.access_token || parsed.token || '';
-        userEmail = parsed.email || '';
-      }
-    } catch {}
+    const { tenantId, authToken, userEmail } = await getSupportSessionContext();
 
     if (!tenantId) {
       toast.error('No se pudo identificar tu centro (tenant_id).');
@@ -157,11 +140,22 @@ export default function SupportTicketDraftCard({
         <p className="text-[11.5px] font-medium text-emerald-900/90">{title}</p>
         <p className="text-[10.5px] text-emerald-700/80">
           {language === 'fr'
-            ? 'Vous recevrez les mises à jour par e-mail.'
+            ? 'Vous recevrez les mises à jour par e-mail et dans votre espace support.'
             : language === 'en'
-            ? 'We will update you by email shortly.'
-            : 'Te avisaremos por email en cuanto haya novedades.'}
+            ? 'We will update you by email and in your support panel.'
+            : 'Te avisaremos por email y podrás seguir el hilo en tu Mesa de Ayuda.'}
         </p>
+        <Link
+          href="/dashboard/support"
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 underline underline-offset-2 pt-0.5"
+        >
+          {language === 'fr'
+            ? 'Voir mes demandes'
+            : language === 'en'
+            ? 'View my tickets'
+            : 'Ver mis consultas y sugerencias'}
+          <ArrowUpRight size={12} />
+        </Link>
       </div>
     );
   }

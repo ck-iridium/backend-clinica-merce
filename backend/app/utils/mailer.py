@@ -12,7 +12,7 @@ from .. import models
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-def send_email(to_email: str, subject: str, body_html: str, settings=None):
+def send_email(to_email: str, subject: str, body_html: str, settings=None, reply_to: str = None):
     """
     Envía un correo electrónico usando la API de Resend o SMTP como fallback.
     """
@@ -38,6 +38,8 @@ def send_email(to_email: str, subject: str, body_html: str, settings=None):
                 "subject": subject,
                 "html": body_html
             }
+            if reply_to:
+                data["reply_to"] = reply_to
 
             req = urllib.request.Request(
                 url, 
@@ -83,6 +85,8 @@ def send_email(to_email: str, subject: str, body_html: str, settings=None):
         msg['Subject'] = subject
         msg['From'] = f"{sender_name} <{smtp_from}>"
         msg['To'] = to_email
+        if reply_to:
+            msg['Reply-To'] = reply_to
         msg.attach(MIMEText(body_html, 'html'))
 
         # Conexión SMTP

@@ -201,6 +201,11 @@ export default function AICopilotWidget() {
                 stopSpeaking();
                 router.push('/dashboard/settings?tab=billing');
               }}
+              onOpenSupport={() => {
+                setIsOpen(false);
+                stopSpeaking();
+                router.push('/dashboard/support');
+              }}
             />
 
             {/* Visualizador de Ondas de Voz */}

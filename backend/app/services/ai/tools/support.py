@@ -1,6 +1,64 @@
 import logging
+from .... import models
+from ....database import SessionLocal, current_tenant_var
 
 logger = logging.getLogger("ai_agent_tools_support")
+
+
+def consultar_mis_tickets() -> str:
+    """
+    Consulta los últimos tickets de soporte técnico y sugerencias de mejoras enviadas por este centro,
+    junto con su estado actual y la última respuesta del equipo técnico si existe.
+    Úsala cuando el usuario pregunte cómo va su ticket, si le han respondido, o el estado de sus sugerencias.
+    """
+    db = SessionLocal()
+    try:
+        tenant_id = current_tenant_var.get()
+        if not tenant_id:
+            return "Error: No se pudo identificar el centro."
+
+        tickets = (
+            db.query(models.SupportTicket)
+            .filter(models.SupportTicket.tenant_id == tenant_id)
+            .order_by(models.SupportTicket.updated_at.desc())
+            .limit(8)
+            .all()
+        )
+        if not tickets:
+            return "Este centro aún no ha enviado ningún ticket ni sugerencia de mejora."
+
+        status_labels = {
+            "pending": "Pendiente de revisión",
+            "in_progress": "En revisión técnica",
+            "planned": "Planificada en Roadmap",
+            "resolved": "Resuelta / Implementada",
+            "closed": "Cerrada",
+        }
+
+        lines = ["Últimos tickets y sugerencias del centro:"]
+        for tk in tickets:
+            tipo = "Sugerencia" if tk.ticket_type == "feature_request" else "Incidencia"
+            estado = status_labels.get(tk.status, tk.status)
+            unread = " [CON RESPUESTA NUEVA]" if getattr(tk, "unread_for_tenant", False) else ""
+            last_admin_msg = (
+                db.query(models.SupportTicketMessage)
+                .filter(
+                    models.SupportTicketMessage.ticket_id == tk.id,
+                    models.SupportTicketMessage.sender_type == "super_admin",
+                )
+                .order_by(models.SupportTicketMessage.created_at.desc())
+                .first()
+            )
+            extra = f" | Última respuesta de soporte: '{last_admin_msg.message[:140]}'" if last_admin_msg else ""
+            lines.append(f"- [{tipo}] '{tk.title}' -> Estado: {estado}{unread}{extra}")
+
+        lines.append("Puedes indicar al usuario que vea el hilo completo o responda en /dashboard/support.")
+        return "\n".join(lines)
+    except Exception as exc:
+        logger.error(f"Error consultando tickets en Copilot: {exc}")
+        return "No se pudieron consultar los tickets en este momento."
+    finally:
+        db.close()
 
 
 def preparar_ticket_soporte(

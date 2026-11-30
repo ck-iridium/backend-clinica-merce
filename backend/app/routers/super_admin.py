@@ -1441,6 +1441,26 @@ def reject_subscription_request(
 # MESA DE AYUDA Y ROADMAP (SOPORTE Y SUGERENCIAS)
 # ---------------------------------------------------------------------
 
+class SuperAdminTicketMessageOut(BaseModel):
+    id: str
+    ticket_id: str
+    sender_type: str
+    sender_name: Optional[str] = None
+    message: str
+    attachment_url: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class SuperAdminTicketMessageCreate(BaseModel):
+    message: str
+    attachment_url: Optional[str] = None
+    status: Optional[str] = None
+    notify_tenant: bool = True
+
+
 class SuperAdminTicketOut(BaseModel):
     id: str
     tenant_id: str
@@ -1458,6 +1478,9 @@ class SuperAdminTicketOut(BaseModel):
     screen_context: Optional[str] = None
     chat_context: Optional[str] = None
     admin_notes: Optional[str] = None
+    unread_for_admin: bool = False
+    messages_count: int = 0
+    last_message_preview: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -1472,10 +1495,12 @@ class SuperAdminTicketUpdate(BaseModel):
 def _send_tenant_ticket_update_email(
     to_email: str,
     clinic_name: str,
+    tenant_slug: str,
+    ticket_id: str,
     ticket_title: str,
     ticket_type: str,
     new_status: str,
-    admin_notes: Optional[str],
+    reply_message: Optional[str] = None,
 ):
     from ..utils import mailer
 
@@ -1488,42 +1513,88 @@ def _send_tenant_ticket_update_email(
     }
     status_label = status_labels.get(new_status, new_status)
     is_feature = ticket_type == "feature_request"
-    subject = f"[ProBookia] Actualización de tu {'sugerencia' if is_feature else 'ticket'}: {ticket_title}"
+    subject = f"[ProBookia] {'Nueva respuesta en tu' if reply_message else 'Actualización de tu'} {'sugerencia' if is_feature else 'ticket'}: {ticket_title}"
 
-    notes_html = ""
-    if admin_notes and admin_notes.strip():
-        safe_notes = admin_notes.strip().replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br/>")
-        notes_html = f"""
+    reply_html = ""
+    if reply_message and reply_message.strip():
+        safe_reply = reply_message.strip().replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br/>")
+        reply_html = f"""
         <div style="background: #FAF9F6; border-left: 3px solid #D4AF37; padding: 14px 16px; border-radius: 10px; margin: 18px 0; font-size: 14px; line-height: 1.6;">
-          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #78716c; margin-bottom: 6px;">Nota del equipo técnico:</div>
-          {safe_notes}
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #78716c; margin-bottom: 6px;">Respuesta del equipo técnico:</div>
+          {safe_reply}
         </div>
         """
+
+    safe_slug = (tenant_slug or "app").strip()
+    panel_url = f"https://{safe_slug}.probookia.com/dashboard/support?ticket={ticket_id}" if safe_slug not in ("unknown", "desconocido") else "https://www.probookia.com/dashboard/support"
 
     html_body = f"""
     <div style="font-family: 'Inter', Arial, sans-serif; background-color: #FAF9F6; padding: 32px 16px; color: #1c1917;">
       <div style="max-width: 580px; margin: 0 auto; background: #ffffff; border: 1px solid #e7e5e4; border-radius: 20px; overflow: hidden;">
         <div style="background: #1d2b58; padding: 24px 28px; color: #ffffff;">
           <div style="font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #ff7a00; font-weight: 700; margin-bottom: 6px;">
-            ProBookia · Soporte Técnico
+            ProBookia · Mesa de Ayuda
           </div>
           <h2 style="margin: 0; font-size: 18px; font-weight: 700;">{ticket_title}</h2>
         </div>
         <div style="padding: 28px; font-size: 14px; line-height: 1.6;">
           <p style="margin-top: 0;">Hola equipo de <strong>{clinic_name}</strong>,</p>
-          <p>Hemos actualizado el estado de tu solicitud a: <strong style="color: #1d2b58;">{status_label}</strong>.</p>
-          {notes_html}
-          <p style="color: #78716c; font-size: 13px; margin-bottom: 0;">
-            Gracias por ayudarnos a mejorar ProBookia cada día. Si necesitas algo más, puedes escribirnos desde el Co-Piloto de tu panel.
+          <p>Estado actual de tu solicitud: <strong style="color: #1d2b58;">{status_label}</strong>.</p>
+          {reply_html}
+          <div style="margin: 22px 0;">
+            <a href="{panel_url}" style="display: inline-block; background: #1d2b58; color: #ffffff; text-decoration: none; padding: 12px 22px; border-radius: 12px; font-size: 13px; font-weight: 600;">
+              Ver y responder en mi panel →
+            </a>
+          </div>
+          <p style="color: #78716c; font-size: 12px; margin-bottom: 0;">
+            Por favor, responde directamente desde el botón superior para mantener toda la conversación en tu hilo de soporte.
           </p>
         </div>
       </div>
     </div>
     """
+    admin_reply_to = os.environ.get("SUPPORT_ADMIN_EMAIL") or "contacto@probookia.com"
     try:
-        mailer.send_email(to_email=to_email, subject=subject, body_html=html_body)
+        mailer.send_email(
+            to_email=to_email,
+            subject=subject,
+            body_html=html_body,
+            reply_to=admin_reply_to,
+        )
     except Exception:
         pass
+
+
+def _build_superadmin_ticket_out(
+    tk: models.SupportTicket,
+    tenant_map: dict,
+    msg_count: int = 0,
+    last_preview: Optional[str] = None,
+) -> SuperAdminTicketOut:
+    t = tenant_map.get(tk.tenant_id)
+    return SuperAdminTicketOut(
+        id=tk.id,
+        tenant_id=tk.tenant_id,
+        tenant_name=t.name if t else "Clínica eliminada",
+        tenant_slug=t.slug if t else "unknown",
+        tenant_plan=(t.plan_type or "free") if t else "free",
+        user_id=tk.user_id,
+        user_email=tk.user_email,
+        user_name=tk.user_name,
+        ticket_type=tk.ticket_type,
+        title=tk.title,
+        description=tk.description,
+        priority=tk.priority,
+        status=tk.status,
+        screen_context=tk.screen_context,
+        chat_context=tk.chat_context,
+        admin_notes=tk.admin_notes,
+        unread_for_admin=bool(getattr(tk, "unread_for_admin", False)),
+        messages_count=msg_count,
+        last_message_preview=last_preview,
+        created_at=tk.created_at,
+        updated_at=tk.updated_at,
+    )
 
 
 @router.get("/tickets", response_model=List[SuperAdminTicketOut])
@@ -1536,41 +1607,51 @@ def get_all_support_tickets(
     """
     Lista todos los tickets e ideas de mejora de todos los tenants para la Mesa de Ayuda Superadmin.
     """
+    from sqlalchemy import func
     query = db.query(models.SupportTicket)
     if ticket_type and ticket_type != "all":
         query = query.filter(models.SupportTicket.ticket_type == ticket_type)
     if status and status != "all":
         query = query.filter(models.SupportTicket.status == status)
 
-    tickets = query.order_by(models.SupportTicket.created_at.desc()).limit(200).all()
+    tickets = query.order_by(models.SupportTicket.updated_at.desc()).limit(200).all()
 
     tenants = db.query(models.Tenant).all()
     tenant_map = {t.id: t for t in tenants}
 
-    results = []
-    for tk in tickets:
-        t = tenant_map.get(tk.tenant_id)
-        results.append(SuperAdminTicketOut(
-            id=tk.id,
-            tenant_id=tk.tenant_id,
-            tenant_name=t.name if t else "Clínica eliminada",
-            tenant_slug=t.slug if t else "unknown",
-            tenant_plan=(t.plan_type or "free") if t else "free",
-            user_id=tk.user_id,
-            user_email=tk.user_email,
-            user_name=tk.user_name,
-            ticket_type=tk.ticket_type,
-            title=tk.title,
-            description=tk.description,
-            priority=tk.priority,
-            status=tk.status,
-            screen_context=tk.screen_context,
-            chat_context=tk.chat_context,
-            admin_notes=tk.admin_notes,
-            created_at=tk.created_at,
-            updated_at=tk.updated_at,
-        ))
-    return results
+    ticket_ids = [tk.id for tk in tickets]
+    counts = {}
+    last_preview_map = {}
+    if ticket_ids:
+        counts = dict(
+            db.query(
+                models.SupportTicketMessage.ticket_id,
+                func.count(models.SupportTicketMessage.id),
+            )
+            .filter(models.SupportTicketMessage.ticket_id.in_(ticket_ids))
+            .group_by(models.SupportTicketMessage.ticket_id)
+            .all()
+        )
+        msgs = (
+            db.query(models.SupportTicketMessage)
+            .filter(models.SupportTicketMessage.ticket_id.in_(ticket_ids))
+            .order_by(models.SupportTicketMessage.created_at.desc())
+            .all()
+        )
+        for m in msgs:
+            if m.ticket_id not in last_preview_map:
+                prefix = "Tú: " if m.sender_type == "super_admin" else "Cliente: "
+                last_preview_map[m.ticket_id] = prefix + (m.message[:80] + ("..." if len(m.message) > 80 else ""))
+
+    return [
+        _build_superadmin_ticket_out(
+            tk,
+            tenant_map,
+            msg_count=int(counts.get(tk.id, 0)),
+            last_preview=last_preview_map.get(tk.id),
+        )
+        for tk in tickets
+    ]
 
 
 @router.patch("/tickets/{ticket_id}", response_model=SuperAdminTicketOut)
@@ -1581,54 +1662,172 @@ def update_support_ticket(
     db: Session = Depends(database.get_db),
     admin_payload: dict = Depends(verify_super_admin)
 ):
+    from sqlalchemy import func
     ticket = db.query(models.SupportTicket).filter(models.SupportTicket.id == ticket_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket no encontrado")
 
+    status_changed = payload.status is not None and payload.status != ticket.status
     if payload.status is not None:
         ticket.status = payload.status
     if payload.priority is not None:
         ticket.priority = payload.priority
     if payload.admin_notes is not None:
         ticket.admin_notes = payload.admin_notes
-    ticket.updated_at = datetime.utcnow()
+
+    now = datetime.utcnow()
+    ticket.updated_at = now
+    if status_changed:
+        ticket.unread_for_tenant = True
+
+    tenant = db.query(models.Tenant).filter(models.Tenant.id == ticket.tenant_id).first()
+    clinic_name = tenant.name if tenant else "Clínica"
+    tenant_slug = tenant.slug if tenant else "unknown"
+
+    should_email = (
+        payload.notify_tenant
+        and ticket.user_email
+        and (
+            not ticket.last_tenant_email_at
+            or (now - ticket.last_tenant_email_at) >= timedelta(minutes=5)
+        )
+    )
+    if should_email:
+        ticket.last_tenant_email_at = now
 
     db.commit()
     db.refresh(ticket)
 
-    tenant = db.query(models.Tenant).filter(models.Tenant.id == ticket.tenant_id).first()
-    clinic_name = tenant.name if tenant else "Clínica"
-
-    if payload.notify_tenant and ticket.user_email:
+    if should_email:
         background_tasks.add_task(
             _send_tenant_ticket_update_email,
             ticket.user_email,
             clinic_name,
+            tenant_slug,
+            ticket.id,
             ticket.title,
             ticket.ticket_type,
             ticket.status,
-            ticket.admin_notes,
+            None,  # admin_notes es privado: nunca se envía al cliente
         )
 
-    return SuperAdminTicketOut(
-        id=ticket.id,
+    msg_count = (
+        db.query(func.count(models.SupportTicketMessage.id))
+        .filter(models.SupportTicketMessage.ticket_id == ticket.id)
+        .scalar()
+        or 0
+    )
+    return _build_superadmin_ticket_out(
+        ticket,
+        {ticket.tenant_id: tenant} if tenant else {},
+        msg_count=int(msg_count),
+    )
+
+
+@router.get("/tickets/{ticket_id}/messages", response_model=List[SuperAdminTicketMessageOut])
+def get_support_ticket_messages_admin(
+    ticket_id: str,
+    db: Session = Depends(database.get_db),
+    admin_payload: dict = Depends(verify_super_admin)
+):
+    ticket = db.query(models.SupportTicket).filter(models.SupportTicket.id == ticket_id).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket no encontrado")
+
+    if ticket.unread_for_admin:
+        ticket.unread_for_admin = False
+        db.commit()
+
+    msgs = (
+        db.query(models.SupportTicketMessage)
+        .filter(models.SupportTicketMessage.ticket_id == ticket.id)
+        .order_by(models.SupportTicketMessage.created_at.asc())
+        .all()
+    )
+    return [
+        SuperAdminTicketMessageOut.model_validate(m)
+        if hasattr(SuperAdminTicketMessageOut, "model_validate")
+        else SuperAdminTicketMessageOut.from_orm(m)
+        for m in msgs
+    ]
+
+
+@router.post("/tickets/{ticket_id}/messages", response_model=SuperAdminTicketMessageOut)
+def reply_support_ticket_as_admin(
+    ticket_id: str,
+    payload: SuperAdminTicketMessageCreate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(database.get_db),
+    admin_payload: dict = Depends(verify_super_admin)
+):
+    ticket = db.query(models.SupportTicket).filter(models.SupportTicket.id == ticket_id).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket no encontrado")
+
+    text = (payload.message or "").strip()
+    attachment_url = (payload.attachment_url or "").strip() or None
+    if not text and not attachment_url:
+        raise HTTPException(status_code=400, detail="Escribe una respuesta o adjunta una imagen.")
+
+    now = datetime.utcnow()
+    user_meta = admin_payload.get("user_metadata", {}) or {}
+    admin_name = user_meta.get("full_name") or user_meta.get("name") or "Soporte ProBookia"
+
+    msg = models.SupportTicketMessage(
+        ticket_id=ticket.id,
         tenant_id=ticket.tenant_id,
-        tenant_name=clinic_name,
-        tenant_slug=tenant.slug if tenant else "unknown",
-        tenant_plan=(tenant.plan_type or "free") if tenant else "free",
-        user_id=ticket.user_id,
-        user_email=ticket.user_email,
-        user_name=ticket.user_name,
-        ticket_type=ticket.ticket_type,
-        title=ticket.title,
-        description=ticket.description,
-        priority=ticket.priority,
-        status=ticket.status,
-        screen_context=ticket.screen_context,
-        chat_context=ticket.chat_context,
-        admin_notes=ticket.admin_notes,
-        created_at=ticket.created_at,
-        updated_at=ticket.updated_at,
+        sender_type="super_admin",
+        sender_user_id=admin_payload.get("sub"),
+        sender_name=admin_name,
+        message=text or "Captura adjunta",
+        attachment_url=attachment_url[:500] if attachment_url else None,
+        created_at=now,
+    )
+    db.add(msg)
+
+    if payload.status:
+        ticket.status = payload.status
+    elif ticket.status == "pending":
+        ticket.status = "in_progress"
+
+    ticket.unread_for_tenant = True
+    ticket.unread_for_admin = False
+    ticket.updated_at = now
+
+    should_email = (
+        payload.notify_tenant
+        and ticket.user_email
+        and (
+            not ticket.last_tenant_email_at
+            or (now - ticket.last_tenant_email_at) >= timedelta(minutes=5)
+        )
+    )
+    if should_email:
+        ticket.last_tenant_email_at = now
+
+    db.commit()
+    db.refresh(msg)
+
+    if should_email:
+        tenant = db.query(models.Tenant).filter(models.Tenant.id == ticket.tenant_id).first()
+        clinic_name = tenant.name if tenant else "Clínica"
+        tenant_slug = tenant.slug if tenant else "unknown"
+        background_tasks.add_task(
+            _send_tenant_ticket_update_email,
+            ticket.user_email,
+            clinic_name,
+            tenant_slug,
+            ticket.id,
+            ticket.title,
+            ticket.ticket_type,
+            ticket.status,
+            msg.message,
+        )
+
+    return (
+        SuperAdminTicketMessageOut.model_validate(msg)
+        if hasattr(SuperAdminTicketMessageOut, "model_validate")
+        else SuperAdminTicketMessageOut.from_orm(msg)
     )
 
 

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Sparkles, X, Volume2, VolumeX, RotateCcw, AudioLines, Infinity } from 'lucide-react';
+import { Sparkles, X, Volume2, VolumeX, RotateCcw, AudioLines, Infinity, LifeBuoy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ChromaticOrb from './ChromaticOrb';
 
@@ -20,6 +20,7 @@ interface CopilotHeaderProps {
   onClose: () => void;
   isTrialExhausted: boolean;
   onUpgrade: () => void;
+  onOpenSupport?: () => void;
 }
 
 export default function CopilotHeader({
@@ -37,6 +38,7 @@ export default function CopilotHeader({
   onClose,
   isTrialExhausted,
   onUpgrade,
+  onOpenSupport,
 }: CopilotHeaderProps) {
   return (
     <div className="bg-white/95 backdrop-blur-md border-b border-stone-200/70 shrink-0 flex flex-col max-sm:pt-safe">
@@ -108,6 +110,20 @@ export default function CopilotHeader({
         </div>
 
         <div className="flex items-center gap-1.5">
+          {/* Acceso rápido a Mesa de Ayuda / Mis Tickets */}
+          {onOpenSupport && (
+            <button
+              onClick={onOpenSupport}
+              className="px-2 py-1 rounded-full text-[10.5px] font-medium border border-stone-200/80 bg-white text-stone-600 hover:text-[#1d2b58] hover:border-stone-300 shadow-xs transition-all flex items-center gap-1 shrink-0 active:scale-95"
+              title={language === 'fr' ? 'Mes demandes et suggestions' : language === 'en' ? 'My tickets & suggestions' : 'Mis consultas y sugerencias'}
+            >
+              <LifeBuoy size={11.5} className="text-[#1d2b58]" />
+              <span className="hidden sm:inline">
+                {language === 'fr' ? 'Tickets' : language === 'en' ? 'Tickets' : 'Mis Tickets'}
+              </span>
+            </button>
+          )}
+
           {/* Selector de Género de Voz */}
           <button
             onClick={onToggleVoiceGender}

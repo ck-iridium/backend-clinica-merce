@@ -746,9 +746,26 @@ class SupportTicket(Base):
     status = Column(String(30), default="pending", nullable=False)  # 'pending' | 'in_progress' | 'planned' | 'resolved' | 'closed'
     screen_context = Column(String(255), nullable=True)
     chat_context = Column(Text, nullable=True)
-    admin_notes = Column(Text, nullable=True)
+    admin_notes = Column(Text, nullable=True)  # Notas internas exclusivas de Superadmin
+    unread_for_tenant = Column(Boolean, default=False, nullable=False)
+    unread_for_admin = Column(Boolean, default=True, nullable=False)
+    last_tenant_email_at = Column(DateTime, nullable=True)
+    last_admin_email_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class SupportTicketMessage(Base):
+    __tablename__ = "support_ticket_messages"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    ticket_id = Column(String(36), ForeignKey("support_tickets.id", ondelete="CASCADE"), nullable=False, index=True)
+    tenant_id = Column(String(36), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    sender_type = Column(String(20), nullable=False)  # 'tenant' | 'super_admin'
+    sender_user_id = Column(String(36), nullable=True)
+    sender_name = Column(String(255), nullable=True)
+    message = Column(Text, nullable=False)
+    attachment_url = Column(String(500), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 

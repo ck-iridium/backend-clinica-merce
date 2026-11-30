@@ -82,6 +82,17 @@ def run_auto_migrations():
             except Exception:
                 db.rollback()
 
+            try:
+                db.execute(text("ALTER TABLE support_ticket_messages ENABLE ROW LEVEL SECURITY;"))
+                db.execute(text("DROP POLICY IF EXISTS tenant_isolation_support_ticket_messages ON support_ticket_messages;"))
+                db.execute(text("""
+                    CREATE POLICY tenant_isolation_support_ticket_messages ON support_ticket_messages
+                    FOR ALL USING (tenant_id = current_setting('app.current_tenant_id', true));
+                """))
+                db.commit()
+            except Exception:
+                db.rollback()
+
         # Recrear la función trigger notify_appointment_changes en PostgreSQL para inyectar tenant_id
         if not is_sqlite:
             trigger_sql = """
@@ -389,7 +400,12 @@ $function$;
             "ALTER TABLE clinic_settings ADD COLUMN enable_stock_control BOOLEAN DEFAULT TRUE",
             "CREATE TABLE IF NOT EXISTS time_clock_records (id VARCHAR(36) PRIMARY KEY, tenant_id VARCHAR(36) NOT NULL, staff_id VARCHAR(36) NOT NULL, event_type VARCHAR(20) NOT NULL, timestamp TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()), device_label VARCHAR(100), device_id VARCHAR(255), ip_address VARCHAR(45), notes TEXT, created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()))",
             "CREATE TABLE IF NOT EXISTS authorized_terminals (id VARCHAR(36) PRIMARY KEY, tenant_id VARCHAR(36) NOT NULL, device_name VARCHAR(100) NOT NULL, token_hash VARCHAR(128) NOT NULL, ip_address VARCHAR(45), browser_info VARCHAR(255), is_active BOOLEAN DEFAULT TRUE, created_by_user_id VARCHAR(36), last_seen_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()), created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()))",
-            "CREATE TABLE IF NOT EXISTS support_tickets (id VARCHAR(36) PRIMARY KEY, tenant_id VARCHAR(36) NOT NULL, user_id VARCHAR(36), user_email VARCHAR(255), user_name VARCHAR(255), ticket_type VARCHAR(30) NOT NULL DEFAULT 'bug', title VARCHAR(200) NOT NULL, description TEXT NOT NULL, priority VARCHAR(20) NOT NULL DEFAULT 'medium', status VARCHAR(30) NOT NULL DEFAULT 'pending', screen_context VARCHAR(255), chat_context TEXT, admin_notes TEXT, created_at TIMESTAMP NOT NULL DEFAULT timezone('utc'::text, now()), updated_at TIMESTAMP NOT NULL DEFAULT timezone('utc'::text, now()))"
+            "CREATE TABLE IF NOT EXISTS support_tickets (id VARCHAR(36) PRIMARY KEY, tenant_id VARCHAR(36) NOT NULL, user_id VARCHAR(36), user_email VARCHAR(255), user_name VARCHAR(255), ticket_type VARCHAR(30) NOT NULL DEFAULT 'bug', title VARCHAR(200) NOT NULL, description TEXT NOT NULL, priority VARCHAR(20) NOT NULL DEFAULT 'medium', status VARCHAR(30) NOT NULL DEFAULT 'pending', screen_context VARCHAR(255), chat_context TEXT, admin_notes TEXT, unread_for_tenant BOOLEAN NOT NULL DEFAULT FALSE, unread_for_admin BOOLEAN NOT NULL DEFAULT TRUE, last_tenant_email_at TIMESTAMP, last_admin_email_at TIMESTAMP, created_at TIMESTAMP NOT NULL DEFAULT timezone('utc'::text, now()), updated_at TIMESTAMP NOT NULL DEFAULT timezone('utc'::text, now()))",
+            "ALTER TABLE support_tickets ADD COLUMN unread_for_tenant BOOLEAN DEFAULT FALSE",
+            "ALTER TABLE support_tickets ADD COLUMN unread_for_admin BOOLEAN DEFAULT TRUE",
+            "ALTER TABLE support_tickets ADD COLUMN last_tenant_email_at TIMESTAMP",
+            "ALTER TABLE support_tickets ADD COLUMN last_admin_email_at TIMESTAMP",
+            "CREATE TABLE IF NOT EXISTS support_ticket_messages (id VARCHAR(36) PRIMARY KEY, tenant_id VARCHAR(36) NOT NULL, ticket_id VARCHAR(36) NOT NULL, sender_type VARCHAR(20) NOT NULL, sender_user_id VARCHAR(36), sender_name VARCHAR(255), message TEXT NOT NULL, attachment_url VARCHAR(500), created_at TIMESTAMP NOT NULL DEFAULT timezone('utc'::text, now()))"
         ]
         
         # 0.3 Pre-consulta de columnas y constraints existentes para evitar bloqueos innecesarios (ALTER TABLE adquiere AccessExclusiveLock)
