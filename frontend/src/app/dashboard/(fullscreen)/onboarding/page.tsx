@@ -188,7 +188,7 @@ export default function DashboardOnboardingPage() {
       <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-gradient-to-tr from-stone-200/40 to-transparent rounded-tr-[20rem] pointer-events-none" />
 
       <div className="w-full max-w-3xl bg-white rounded-[2rem] p-6 sm:p-8 md:p-10 shadow-[0_20px_60px_rgba(28,25,23,0.04)] border border-stone-200/70 flex flex-col justify-between min-h-[600px] relative overflow-hidden transition-all duration-500 z-10">
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-stone-950 via-[#d4af37] to-stone-950" />
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#1d2b58] via-[#FF6B00] to-[#1d2b58]" />
 
         <OnboardingHeader step={step} totalSteps={totalSteps} planType={planType} />
 

@@ -92,7 +92,7 @@ export const StepProvisioning: React.FC<StepProvisioningProps> = ({
         htmlFor="demo-data"
         className={`p-5 rounded-2xl border transition-all duration-300 flex items-start gap-4 cursor-pointer ${
           loadDemoData
-            ? 'bg-[#FAF9F5] border-[#d4af37] shadow-sm'
+            ? 'bg-[#FAF9F5] border-[#FF6B00] shadow-sm'
             : 'bg-stone-50/50 border-stone-200'
         }`}
       >
@@ -101,7 +101,7 @@ export const StepProvisioning: React.FC<StepProvisioningProps> = ({
           id="demo-data"
           checked={loadDemoData}
           onChange={(e) => setLoadDemoData(e.target.checked)}
-          className="mt-1 h-5 w-5 border-stone-300 rounded text-[#d4af37] focus:ring-[#d4af37] cursor-pointer shrink-0"
+          className="mt-1 h-5 w-5 border-stone-300 rounded accent-[#FF6B00] focus:ring-[#FF6B00] cursor-pointer shrink-0"
         />
         <div>
           <span className="font-bold text-stone-900 text-sm block mb-1">
@@ -117,14 +117,14 @@ export const StepProvisioning: React.FC<StepProvisioningProps> = ({
       {loadDemoData && (
         <div className="p-4 rounded-2xl bg-stone-50/70 border border-stone-200/60 space-y-2.5">
           <div className="flex items-center gap-2 text-stone-700 font-bold text-[11px] uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5 text-[#d4af37]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#FF6B00]" />
             <span>Ejemplos que podrás editar o borrar luego</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {previews.map((srv, idx) => (
               <div key={idx} className="p-3 bg-white rounded-xl border border-stone-200/70 space-y-1">
                 <p className="font-bold text-stone-900 text-xs line-clamp-1">{srv.name}</p>
-                <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#9e7d17]">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#FF6B00]">
                   <span>{srv.duration} min</span>
                   <span>•</span>
                   <span>{srv.price}€</span>
@@ -139,21 +139,21 @@ export const StepProvisioning: React.FC<StepProvisioningProps> = ({
       {/* Qué incluye tu panel desde el primer segundo */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="p-3.5 rounded-2xl bg-white border border-stone-200/70 flex items-start gap-2.5">
-          <Globe className="w-4 h-4 text-[#d4af37] shrink-0 mt-0.5" />
+          <Globe className="w-4 h-4 text-[#FF6B00] shrink-0 mt-0.5" />
           <div>
             <p className="text-xs font-bold text-stone-900">Tu Web Pública</p>
             <p className="text-[11px] text-stone-500">Lista y editable con diseño visual en el CMS.</p>
           </div>
         </div>
         <div className="p-3.5 rounded-2xl bg-white border border-stone-200/70 flex items-start gap-2.5">
-          <Bot className="w-4 h-4 text-[#d4af37] shrink-0 mt-0.5" />
+          <Bot className="w-4 h-4 text-[#FF6B00] shrink-0 mt-0.5" />
           <div>
             <p className="text-xs font-bold text-stone-900">Co-Piloto AI</p>
             <p className="text-[11px] text-stone-500">Pídele cambios por voz o texto cuando quieras.</p>
           </div>
         </div>
         <div className="p-3.5 rounded-2xl bg-white border border-stone-200/70 flex items-start gap-2.5">
-          <LifeBuoy className="w-4 h-4 text-[#d4af37] shrink-0 mt-0.5" />
+          <LifeBuoy className="w-4 h-4 text-[#FF6B00] shrink-0 mt-0.5" />
           <div>
             <p className="text-xs font-bold text-stone-900">Mesa de Ayuda</p>
             <p className="text-[11px] text-stone-500">Soporte directo y buzón de sugerencias.</p>

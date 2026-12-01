@@ -37,10 +37,10 @@ export const OnboardingHeader: React.FC<OnboardingHeaderProps> = ({
     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-7 font-sans">
       <div>
         <div className="flex items-center gap-2 mb-1.5">
-          <span className="text-[10px] font-black uppercase tracking-[0.25em] text-[#d4af37]">
+          <span className="text-[10px] font-black uppercase tracking-[0.25em] text-[#FF6B00]">
             Bienvenida a ProBookia
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-stone-900 text-[#d4af37] border border-[#d4af37]/30">
+          <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#1d2b58] text-white">
             Plan {planType.toUpperCase()}
           </span>
         </div>
@@ -62,9 +62,9 @@ export const OnboardingHeader: React.FC<OnboardingHeaderProps> = ({
                 key={s}
                 className={`h-1.5 rounded-full transition-all duration-500 ${
                   s === step
-                    ? 'w-7 bg-[#d4af37] shadow-[0_0_10px_rgba(212,175,55,0.4)]'
+                    ? 'w-7 bg-[#FF6B00] shadow-[0_0_10px_rgba(255,107,0,0.35)]'
                     : s < step
-                    ? 'w-3.5 bg-stone-900'
+                    ? 'w-3.5 bg-[#1d2b58]'
                     : 'w-2 bg-stone-200'
                 }`}
               />

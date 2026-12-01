@@ -141,13 +141,13 @@ export const StepOperationsAndSchedule: React.FC<StepOperationsAndScheduleProps>
                 onClick={() => setWorkModality(mod.id)}
                 className={`p-3.5 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
                   active
-                    ? 'bg-stone-900 text-white border-[#d4af37] shadow-md'
+                    ? 'bg-[#1d2b58] text-white border-[#1d2b58] shadow-md'
                     : 'bg-[#FAF9F5]/70 border-stone-200/80 text-stone-700 hover:bg-white hover:border-stone-300'
                 }`}
               >
                 <div
                   className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                    active ? 'bg-[#d4af37]/20 text-[#d4af37]' : 'bg-white text-stone-500 border border-stone-200/70'
+                    active ? 'bg-[#FF6B00] text-white' : 'bg-white text-stone-500 border border-stone-200/70'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -267,13 +267,13 @@ export const StepOperationsAndSchedule: React.FC<StepOperationsAndScheduleProps>
             onClick={() => setAllowOnlineBooking(true)}
             className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
               allowOnlineBooking
-                ? 'bg-[#FAF9F5] border-[#d4af37] ring-1 ring-[#d4af37]/30 shadow-xs'
+                ? 'bg-[#FAF9F5] border-[#FF6B00] ring-1 ring-[#FF6B00]/20 shadow-xs'
                 : 'bg-white border-stone-200/80 hover:border-stone-300'
             }`}
           >
             <div
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                allowOnlineBooking ? 'bg-stone-900 text-[#d4af37]' : 'bg-stone-100 text-stone-500'
+                allowOnlineBooking ? 'bg-[#1d2b58] text-white' : 'bg-stone-100 text-stone-500'
               }`}
             >
               <Globe className="w-4 h-4" />
@@ -281,7 +281,7 @@ export const StepOperationsAndSchedule: React.FC<StepOperationsAndScheduleProps>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-stone-900">Reservas Online 24/7</span>
-                {allowOnlineBooking && <Check className="w-4 h-4 text-[#d4af37]" />}
+                {allowOnlineBooking && <Check className="w-4 h-4 text-[#FF6B00]" />}
               </div>
               <p className="text-[11px] text-stone-500 mt-0.5 leading-snug">
                 Tus clientes eligen día, hora y servicio directamente desde tu web.
@@ -294,13 +294,13 @@ export const StepOperationsAndSchedule: React.FC<StepOperationsAndScheduleProps>
             onClick={() => setAllowOnlineBooking(false)}
             className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
               !allowOnlineBooking
-                ? 'bg-[#FAF9F5] border-[#d4af37] ring-1 ring-[#d4af37]/30 shadow-xs'
+                ? 'bg-[#FAF9F5] border-[#FF6B00] ring-1 ring-[#FF6B00]/20 shadow-xs'
                 : 'bg-white border-stone-200/80 hover:border-stone-300'
             }`}
           >
             <div
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                !allowOnlineBooking ? 'bg-stone-900 text-[#d4af37]' : 'bg-stone-100 text-stone-500'
+                !allowOnlineBooking ? 'bg-[#1d2b58] text-white' : 'bg-stone-100 text-stone-500'
               }`}
             >
               <CalendarCheck className="w-4 h-4" />
@@ -308,7 +308,7 @@ export const StepOperationsAndSchedule: React.FC<StepOperationsAndScheduleProps>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-stone-900">Solo Teléfono / Agenda Interna</span>
-                {!allowOnlineBooking && <Check className="w-4 h-4 text-[#d4af37]" />}
+                {!allowOnlineBooking && <Check className="w-4 h-4 text-[#FF6B00]" />}
               </div>
               <p className="text-[11px] text-stone-500 mt-0.5 leading-snug">
                 Muestra tu web y servicios, pero las citas se confirman por teléfono o WhatsApp.
@@ -372,7 +372,7 @@ export const StepOperationsAndSchedule: React.FC<StepOperationsAndScheduleProps>
                 type="checkbox"
                 checked={hasLunchBreak}
                 onChange={(e) => setHasLunchBreak(e.target.checked)}
-                className="h-4 w-4 rounded border-stone-300 text-[#d4af37] focus:ring-[#d4af37]"
+                className="h-4 w-4 rounded border-stone-300 accent-[#FF6B00] focus:ring-[#FF6B00]"
               />
               <Coffee className="w-3.5 h-3.5 text-[#d4af37]" />
               <span>Descanso al mediodía</span>

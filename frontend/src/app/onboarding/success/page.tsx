@@ -350,7 +350,7 @@ function OnboardingContent() {
       <div className="w-full max-w-3xl bg-white rounded-[2rem] p-7 md:p-10 shadow-[0_20px_60px_rgba(28,25,23,0.04)] border border-stone-200/70 flex flex-col justify-between min-h-[660px] relative overflow-hidden transition-all duration-500 z-10">
         
         {/* Subtle Gold / Anthracite Luxury Bar */}
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-stone-950 via-[#d4af37] to-stone-950" />
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#1d2b58] via-[#FF6B00] to-[#1d2b58]" />
         
         {/* Header - Dynamic Stepper */}
         <OnboardingHeader 
