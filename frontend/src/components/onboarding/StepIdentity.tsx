@@ -173,29 +173,29 @@ export const StepIdentity: React.FC<StepIdentityProps> = ({
           <label className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400 block">
             Nombre Oficial de tu Negocio *
           </label>
-          <span className="text-[10px] text-[#d4af37] font-semibold">Identificador de tu espacio</span>
+          <span className="text-[10px] text-[#FF6B00] font-semibold">Identificador de tu espacio</span>
         </div>
         <div className="relative">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-stone-400">
-            <Building2 className="w-4 h-4 text-[#d4af37]" />
+            <Building2 className="w-4 h-4 text-[#FF6B00]" />
           </div>
           <input 
             type="text" 
             value={clinicName}
             onChange={(e) => setClinicName(e.target.value)}
             placeholder="Ej. Clínica Dental Sonrisas · Dr. García"
-            className="w-full bg-[#FAF9F5]/60 border border-stone-200/80 rounded-2xl pl-11 pr-5 py-4 text-sm font-semibold text-stone-900 placeholder-stone-300 focus:outline-none focus:ring-2 focus:ring-[#d4af37]/20 focus:border-[#d4af37] focus:bg-white transition-all shadow-sm"
+            className="w-full bg-[#FAF9F5]/60 border border-stone-200/80 rounded-2xl pl-11 pr-5 py-4 text-sm font-semibold text-stone-900 placeholder-stone-300 focus:outline-none focus:ring-2 focus:ring-[#FF6B00]/20 focus:border-[#FF6B00] focus:bg-white transition-all shadow-sm"
           />
         </div>
         {isDentalName && selectedSector !== 'Clínica Dental y Odontología' && (
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-500/10 border border-[#d4af37]/30 text-[11px] text-stone-700 animate-in fade-in">
+          <div className="flex items-center justify-between p-2.5 rounded-xl bg-orange-50 border border-[#FF6B00]/30 text-[11px] text-stone-700 animate-in fade-in">
             <span className="flex items-center gap-1.5 font-medium">
               💡 Detectamos que tu negocio es dental.
             </span>
             <button
               type="button"
               onClick={() => setSelectedSector('Clínica Dental y Odontología')}
-              className="text-[#9e7d17] font-bold hover:underline"
+              className="text-[#FF6B00] font-bold hover:underline"
             >
               Aplicar sector Dental ↗
             </button>
@@ -224,20 +224,20 @@ export const StepIdentity: React.FC<StepIdentityProps> = ({
                 onClick={() => setSelectedSector(sec.id)}
                 className={`p-5 rounded-2xl border transition-all duration-300 cursor-pointer select-none group relative overflow-hidden flex flex-col justify-between ${
                   isSelected 
-                    ? 'bg-gradient-to-br from-stone-950 via-stone-900 to-stone-950 border-[#d4af37] shadow-[0_12px_30px_rgba(28,25,23,0.12)] text-white ring-1 ring-[#d4af37]/50' 
+                    ? 'bg-gradient-to-br from-[#1d2b58] via-[#1a264d] to-[#141e3d] border-[#FF6B00] shadow-[0_12px_30px_rgba(29,43,88,0.16)] text-white ring-1 ring-[#FF6B00]/40' 
                     : 'bg-white/95 border-stone-200/70 hover:bg-[#FAF9F5] hover:border-stone-300/90 text-stone-800 shadow-2xs hover:shadow-sm'
                 }`}
               >
                 {/* Micro-glow ambiental de selección */}
                 {isSelected && (
-                  <div className="absolute -top-12 -right-12 w-28 h-28 bg-[#d4af37]/15 rounded-full blur-2xl pointer-events-none" />
+                  <div className="absolute -top-12 -right-12 w-28 h-28 bg-[#FF6B00]/20 rounded-full blur-2xl pointer-events-none" />
                 )}
 
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="flex items-center gap-3">
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 ${
                       isSelected 
-                        ? 'bg-[#d4af37]/15 text-[#d4af37] border border-[#d4af37]/30 shadow-inner' 
+                        ? 'bg-[#FF6B00] text-white shadow-inner' 
                         : 'bg-stone-100/80 text-stone-600 border border-stone-200/60'
                     }`}>
                       <IconComp size={18} />
@@ -250,7 +250,7 @@ export const StepIdentity: React.FC<StepIdentityProps> = ({
                       </h4>
                       <span className={`inline-block text-[9px] font-black tracking-wider uppercase px-2 py-0.5 rounded-full mt-1 border ${
                         isSelected 
-                          ? 'bg-[#d4af37]/20 text-[#e6c86e] border-[#d4af37]/30' 
+                          ? 'bg-white/15 text-orange-200 border-white/20' 
                           : 'bg-stone-100 text-stone-500 border-stone-200/50'
                       }`}>
                         {sec.badge}
@@ -261,7 +261,7 @@ export const StepIdentity: React.FC<StepIdentityProps> = ({
                   {/* Radio check estilizado */}
                   <div className={`w-5 h-5 rounded-full flex items-center justify-center transition-all shrink-0 mt-0.5 border ${
                     isSelected 
-                      ? 'bg-[#d4af37] border-[#d4af37] text-stone-950 shadow-sm' 
+                      ? 'bg-[#FF6B00] border-[#FF6B00] text-white shadow-sm' 
                       : 'border-stone-200 bg-stone-50 group-hover:border-stone-300'
                   }`}>
                     {isSelected && <Check size={11} strokeWidth={3.5} />}
@@ -281,17 +281,17 @@ export const StepIdentity: React.FC<StepIdentityProps> = ({
         {/* Desplegable Elegante: "¿Tienes otro tipo de negocio?" */}
         <div className="pt-2">
           {isOtherSector && activeOtherSector ? (
-            <div className="p-4 rounded-2xl bg-gradient-to-br from-stone-950 via-stone-900 to-stone-950 border border-[#d4af37] shadow-[0_12px_30px_rgba(28,25,23,0.12)] text-white ring-1 ring-[#d4af37]/50 relative overflow-hidden">
-              <div className="absolute -top-10 -right-10 w-24 h-24 bg-[#d4af37]/15 rounded-full blur-2xl pointer-events-none" />
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-[#1d2b58] via-[#1a264d] to-[#141e3d] border border-[#FF6B00] shadow-[0_12px_30px_rgba(29,43,88,0.16)] text-white ring-1 ring-[#FF6B00]/40 relative overflow-hidden">
+              <div className="absolute -top-10 -right-10 w-24 h-24 bg-[#FF6B00]/20 rounded-full blur-2xl pointer-events-none" />
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/30 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#FF6B00] text-white flex items-center justify-center shrink-0">
                     <activeOtherSector.icon size={18} />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] text-[#e6c86e] uppercase tracking-wider font-bold">Sector especializado activo:</span>
-                      <span className="text-[9px] bg-[#d4af37]/20 text-[#e6c86e] px-2 py-0.5 rounded-full border border-[#d4af37]/30 font-bold uppercase">
+                      <span className="text-[10px] text-orange-200 uppercase tracking-wider font-bold">Sector especializado activo:</span>
+                      <span className="text-[9px] bg-white/15 text-orange-200 px-2 py-0.5 rounded-full border border-white/20 font-bold uppercase">
                         {activeOtherSector.badge}
                       </span>
                     </div>
