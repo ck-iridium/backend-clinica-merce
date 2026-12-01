@@ -1,7 +1,7 @@
 "use client"
 
 import React from 'react';
-import { Sparkles, CheckCircle2 } from 'lucide-react';
+import { Sparkles, CheckCircle2, Globe, Bot, LifeBuoy } from 'lucide-react';
 
 interface ServicePreview {
   name: string;
@@ -15,12 +15,6 @@ const SECTOR_PREVIEWS: Record<string, ServicePreview[]> = {
     { name: "Revisión Odontológica & Diagnóstico Digital", duration: 30, price: 30.00, desc: "Examen clínico integral, revisión periodontal con cámara intraoral y plan de tratamiento." },
     { name: "Limpieza Dental por Ultrasonidos & Profilaxis", duration: 45, price: 55.00, desc: "Eliminación de sarro bacteriano, pulido coronario con pasta fluorada y asesoramiento." },
     { name: "Blanqueamiento Dental LED en Clínica", duration: 60, price: 180.00, desc: "Aclarado de hasta 4 tonos con gel fotoactivado para devolver el brillo natural." },
-    { name: "Estudio de Ortodoncia Invisible / Férula", duration: 45, price: 95.00, desc: "Escaneo 3D para alineación dental o férula personalizada contra el bruxismo." }
-  ],
-  "dental": [
-    { name: "Revisión Odontológica & Diagnóstico Digital", duration: 30, price: 30.00, desc: "Examen clínico integral, revisión periodontal con cámara intraoral y plan de tratamiento." },
-    { name: "Limpieza Dental por Ultrasonidos & Profilaxis", duration: 45, price: 55.00, desc: "Eliminación de sarro bacteriano, pulido coronario con pasta fluorada y asesoramiento." },
-    { name: "Blanqueamiento Dental LED en Clínica", duration: 60, price: 180.00, desc: "Aclarado de hasta 4 tonos con gel fotoactivado para devolver el brillo natural." }
   ],
   "Medicina Estética": [
     { name: "Valoración Médica Inicial & Diagnóstico", duration: 45, price: 60.00, desc: "Evaluación clínica exhaustiva y diseño de un plan de tratamiento individualizado." },
@@ -82,9 +76,7 @@ export const StepProvisioning: React.FC<StepProvisioningProps> = ({
   loadDemoData,
   setLoadDemoData
 }) => {
-  // Detección inteligente: si el nombre del negocio tiene "dent", orientar a Dental
   const isDentalName = clinicName && /dentist|dental|odontolog|dientes/i.test(clinicName);
-  
   let resolvedSector = selectedSector;
   if (isDentalName && (selectedSector === 'Clínicas de Salud' || selectedSector === 'General / Otros Servicios')) {
     resolvedSector = "Clínica Dental y Odontología";
@@ -94,71 +86,85 @@ export const StepProvisioning: React.FC<StepProvisioningProps> = ({
   const displaySectorName = resolvedSector || selectedSector;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 font-sans">
-      <div className="space-y-4">
-        <div className={`p-6 rounded-2xl border transition-all duration-300 flex items-start gap-4 ${
-          loadDemoData 
-            ? 'bg-[#FAF9F5] border-[#d4af37] shadow-sm' 
+    <div className="space-y-5 animate-in fade-in duration-500 font-sans">
+      {/* Selector de catálogo inicial */}
+      <label
+        htmlFor="demo-data"
+        className={`p-5 rounded-2xl border transition-all duration-300 flex items-start gap-4 cursor-pointer ${
+          loadDemoData
+            ? 'bg-[#FAF9F5] border-[#d4af37] shadow-sm'
             : 'bg-stone-50/50 border-stone-200'
-        }`}>
-          <div className="pt-1 shrink-0">
-            <input 
-              type="checkbox" 
-              id="demo-data"
-              checked={loadDemoData}
-              onChange={(e) => setLoadDemoData(e.target.checked)}
-              className="h-5 w-5 border-stone-300 rounded text-[#d4af37] focus:ring-[#d4af37] cursor-pointer"
-            />
-          </div>
-          <div>
-            <label htmlFor="demo-data" className="font-bold text-stone-850 text-sm cursor-pointer block select-none mb-1">
-              Generar catálogo inicial de {displaySectorName}
-            </label>
-            <p className="text-xs text-stone-400 font-medium leading-relaxed">
-              ProBookia configurará automáticamente servicios premium específicos para el sector de <strong className="text-stone-700">{displaySectorName}</strong>, con fotografías y precios reales para que tu portal de reservas esté online y funcional desde el primer segundo.
-            </p>
-          </div>
-        </div>
-
-        {/* DYNAMIC SERVICE CATALOG PREVIEW (WOW FACTOR) */}
-        {loadDemoData && (
-          <div className="border border-stone-200/70 rounded-2xl p-5 space-y-3 bg-white shadow-sm transition-all duration-500 animate-in slide-in-from-bottom-2 duration-300">
-            <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-              <span className="text-[9px] font-black tracking-widest text-[#d4af37] uppercase">
-                Catálogo Inicial Previsualizado ({displaySectorName})
-              </span>
-              <span className="text-[10px] font-bold text-stone-400 font-serif italic">
-                {previews.length} servicios sugeridos con fotos
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {previews.map((svc, idx) => (
-                <div key={idx} className="flex justify-between items-start gap-4 p-2.5 rounded-xl hover:bg-stone-50 transition-colors border border-stone-50">
-                  <div className="flex-1">
-                    <h4 className="text-xs font-bold text-stone-800 flex items-center gap-2">
-                      {svc.name}
-                      <span className="text-[8px] bg-stone-100 text-stone-500 px-1.5 py-0.5 rounded font-mono font-medium">{svc.duration} min</span>
-                    </h4>
-                    <p className="text-[9px] text-stone-400 mt-1 leading-relaxed max-w-[400px]">
-                      {svc.desc}
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold text-stone-900 font-mono shrink-0">{svc.price.toFixed(2)}€</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TRUST BADGE QUIET LUXURY */}
-        <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-stone-50 border border-stone-200/50">
-          <Sparkles className="w-4 h-4 text-[#d4af37] shrink-0" />
-          <p className="text-[10px] text-stone-500 leading-normal">
-            <strong>Diseño "Quiet Luxury" aplicado:</strong> Hemos inyectado una paleta tipográfica y estilo visual acordes con tu sector. Tu web de reservas tendrá fotos de alta gama y copywriting persuasivo con tu nombre desde el primer clic. Podrás editarlo o borrarlo todo en cualquier momento.
+        }`}
+      >
+        <input
+          type="checkbox"
+          id="demo-data"
+          checked={loadDemoData}
+          onChange={(e) => setLoadDemoData(e.target.checked)}
+          className="mt-1 h-5 w-5 border-stone-300 rounded text-[#d4af37] focus:ring-[#d4af37] cursor-pointer shrink-0"
+        />
+        <div>
+          <span className="font-bold text-stone-900 text-sm block mb-1">
+            Prepara mi catálogo inicial de {displaySectorName}
+          </span>
+          <p className="text-xs text-stone-500 leading-relaxed">
+            Cargaremos servicios de ejemplo con fotografías reales y precios editables para que no partas de una pantalla en blanco.
           </p>
         </div>
+      </label>
+
+      {/* Vista previa de los servicios */}
+      {loadDemoData && (
+        <div className="p-4 rounded-2xl bg-stone-50/70 border border-stone-200/60 space-y-2.5">
+          <div className="flex items-center gap-2 text-stone-700 font-bold text-[11px] uppercase tracking-wider">
+            <Sparkles className="w-3.5 h-3.5 text-[#d4af37]" />
+            <span>Ejemplos que podrás editar o borrar luego</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {previews.map((srv, idx) => (
+              <div key={idx} className="p-3 bg-white rounded-xl border border-stone-200/70 space-y-1">
+                <p className="font-bold text-stone-900 text-xs line-clamp-1">{srv.name}</p>
+                <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#9e7d17]">
+                  <span>{srv.duration} min</span>
+                  <span>•</span>
+                  <span>{srv.price}€</span>
+                </div>
+                <p className="text-[10.5px] text-stone-400 line-clamp-2">{srv.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Qué incluye tu panel desde el primer segundo */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="p-3.5 rounded-2xl bg-white border border-stone-200/70 flex items-start gap-2.5">
+          <Globe className="w-4 h-4 text-[#d4af37] shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold text-stone-900">Tu Web Pública</p>
+            <p className="text-[11px] text-stone-500">Lista y editable con diseño visual en el CMS.</p>
+          </div>
+        </div>
+        <div className="p-3.5 rounded-2xl bg-white border border-stone-200/70 flex items-start gap-2.5">
+          <Bot className="w-4 h-4 text-[#d4af37] shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold text-stone-900">Co-Piloto AI</p>
+            <p className="text-[11px] text-stone-500">Pídele cambios por voz o texto cuando quieras.</p>
+          </div>
+        </div>
+        <div className="p-3.5 rounded-2xl bg-white border border-stone-200/70 flex items-start gap-2.5">
+          <LifeBuoy className="w-4 h-4 text-[#d4af37] shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold text-stone-900">Mesa de Ayuda</p>
+            <p className="text-[11px] text-stone-500">Soporte directo y buzón de sugerencias.</p>
+          </div>
+        </div>
       </div>
+
+      <p className="text-[11px] text-stone-400 text-center flex items-center justify-center gap-1.5">
+        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+        Podrás añadir tu equipo, cabinas o más sedes cómodamente desde tu panel en cualquier momento.
+      </p>
     </div>
   );
 };

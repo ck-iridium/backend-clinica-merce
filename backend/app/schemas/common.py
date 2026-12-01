@@ -27,6 +27,7 @@ class OnboardingSetupRequest(BaseModel):
     lunch_end: Optional[str] = None
     working_days: List[int] = [1, 2, 3, 4, 5]
     load_demo_data: bool = True
+    allow_online_booking: Optional[bool] = True
     work_modality: Optional[str] = "clinic_only"  # "clinic_only", "home_only", "both"
     location_name: Optional[str] = None
     location_address: Optional[str] = None

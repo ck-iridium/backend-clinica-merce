@@ -155,6 +155,7 @@ def setup_onboarding(payload: schemas.OnboardingSetupRequest, db: Session = Depe
     settings.lunch_start = payload.lunch_start
     settings.lunch_end = payload.lunch_end
     settings.working_days = json.dumps(payload.working_days)
+    settings.allow_online_booking = True if payload.allow_online_booking is None else bool(payload.allow_online_booking)
     
     # Configurar modalidad de trabajo y domicilio
     work_mod = payload.work_modality or "clinic_only"
@@ -284,12 +285,15 @@ def setup_onboarding(payload: schemas.OnboardingSetupRequest, db: Session = Depe
                         print(f"[ONBOARDING SETUP] Aviso creando usuario en Supabase Auth: {err}")
 
                 if target_user_id:
+                    raw_role = (member.role or "especialista").lower().strip()
+                    role_map = {"specialist": "especialista", "receptionist": "recepcion", "administrador": "admin"}
+                    norm_role = role_map.get(raw_role, raw_role)
                     new_profile = models.Profile(
                         id=target_user_id,
                         tenant_id=tenant_id,
                         full_name=member.full_name.strip(),
                         email=email_val,
-                        role=member.role or "specialist",
+                        role=norm_role,
                         status="active"
                     )
                     db.add(new_profile)

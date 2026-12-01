@@ -7,10 +7,7 @@ import { Loader2, ShieldCheck } from 'lucide-react';
 
 import { OnboardingHeader } from '@/components/onboarding/OnboardingHeader';
 import { StepIdentity } from '@/components/onboarding/StepIdentity';
-import { StepOperations, ExtraLocationItem } from '@/components/onboarding/StepOperations';
-import { StepResources, ResourceItem } from '@/components/onboarding/StepResources';
-import { StepTeam, TeamMemberItem } from '@/components/onboarding/StepTeam';
-import { StepScheduling } from '@/components/onboarding/StepScheduling';
+import { StepOperationsAndSchedule } from '@/components/onboarding/StepOperationsAndSchedule';
 import { StepProvisioning } from '@/components/onboarding/StepProvisioning';
 import { CinematicProvisioning } from '@/components/onboarding/CinematicProvisioning';
 import { OnboardingFooter } from '@/components/onboarding/OnboardingFooter';
@@ -41,34 +38,24 @@ function OnboardingContent() {
   const [accentColorPrimary, setAccentColorPrimary] = useState('#D4AF37');
   const [accentColorSecondary, setAccentColorSecondary] = useState('#1C1917');
 
-  // Form states - Step 2 (Operations & Locations)
-  const [workModality, setWorkModality] = useState('clinic_only'); // 'clinic_only', 'home_only', 'both'
-  const [locationName, setLocationName] = useState('');
+  // Form states - Step 2 (Modalidad, Dirección, Reservas y Horarios)
+  const [workModality, setWorkModality] = useState('clinic_only');
   const [locationAddress, setLocationAddress] = useState('');
   const [locationPhone, setLocationPhone] = useState('');
   const [operationsCenterAddress, setOperationsCenterAddress] = useState('');
   const [maxCoverageRadiusKm, setMaxCoverageRadiusKm] = useState(10);
-  const [extraLocations, setExtraLocations] = useState<ExtraLocationItem[]>([]);
-
-  // Form states - Step 3 (Resources / Cabinas)
-  const [resources, setResources] = useState<ResourceItem[]>([]);
-
-  // Form states - Step 4 (Team / Especialistas)
-  const [teamMembers, setTeamMembers] = useState<TeamMemberItem[]>([]);
-
-  // Form states - Step 5 (Schedules)
+  const [allowOnlineBooking, setAllowOnlineBooking] = useState(true);
   const [openTime, setOpenTime] = useState('09:30');
-  const [closeTime, setCloseTime] = useState('20:30');
-  const [lunchStart, setLunchStart] = useState('13:30');
-  const [lunchEnd, setLunchEnd] = useState('16:30');
-  const [workingDays, setWorkingDays] = useState<number[]>([1, 2, 3, 4, 5]); // Mon-Fri
+  const [closeTime, setCloseTime] = useState('20:00');
+  const [hasLunchBreak, setHasLunchBreak] = useState(false);
+  const [lunchStart, setLunchStart] = useState('14:00');
+  const [lunchEnd, setLunchEnd] = useState('16:00');
+  const [workingDays, setWorkingDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [loadDemoData, setLoadDemoData] = useState(true);
   const [isCinematicRunning, setIsCinematicRunning] = useState(false);
 
-  // Plan awareness: Basic has 4 steps, Pro and Gold have 6 steps
   const planType = (tenantData?.plan_type || 'pro').toLowerCase();
-  const isMultiEntityPlan = planType === 'pro' || planType === 'gold';
-  const totalSteps = isMultiEntityPlan ? 6 : 4;
+  const totalSteps = 3;
 
   // 1. Verify Stripe Checkout Session and Sync Tenant
   useEffect(() => {
@@ -180,19 +167,15 @@ function OnboardingContent() {
         return;
       }
     } 
-    // Validación Paso 2: Operaciones y Sedes
+    // Validación Paso 2: Operaciones y Horarios
     else if (step === 2) {
-      if (workModality === 'clinic_only' || workModality === 'both') {
-        if (!locationName.trim() || !locationAddress.trim()) {
-          toast.error('Por favor, introduce el nombre y la dirección física de tu sede principal.');
-          return;
-        }
+      if ((workModality === 'clinic_only' || workModality === 'both') && !locationAddress.trim()) {
+        toast.error('Por favor, indica la dirección de tu centro.');
+        return;
       }
-      if (workModality === 'home_only' || workModality === 'both') {
-        if (!operationsCenterAddress.trim()) {
-          toast.error('Por favor, introduce la dirección base para el servicio a domicilio.');
-          return;
-        }
+      if ((workModality === 'home_only' || workModality === 'both') && !operationsCenterAddress.trim()) {
+        toast.error('Por favor, indica tu zona base para servicio a domicilio.');
+        return;
       }
     }
 
@@ -223,7 +206,7 @@ function OnboardingContent() {
 
     try {
       const payload = {
-        clinic_name: clinicName,
+        clinic_name: clinicName.trim(),
         logo_app_b64: logoBase64,
         industry: selectedSector,
         theme_palette: themePalette,
@@ -231,31 +214,17 @@ function OnboardingContent() {
         accent_color_secondary: accentColorSecondary,
         open_time: openTime,
         close_time: closeTime,
-        lunch_start: lunchStart || null,
-        lunch_end: lunchEnd || null,
+        lunch_start: hasLunchBreak ? lunchStart : null,
+        lunch_end: hasLunchBreak ? lunchEnd : null,
         working_days: workingDays,
         load_demo_data: loadDemoData,
+        allow_online_booking: allowOnlineBooking,
         work_modality: workModality,
-        location_name: workModality !== 'home_only' ? (locationName || clinicName) : null,
-        location_address: workModality !== 'home_only' ? locationAddress : null,
-        location_phone: workModality !== 'home_only' ? locationPhone : null,
-        operations_center_address: workModality !== 'clinic_only' ? operationsCenterAddress : null,
+        location_name: workModality !== 'home_only' ? clinicName.trim() : null,
+        location_address: workModality !== 'home_only' ? locationAddress.trim() : null,
+        location_phone: locationPhone.trim() || null,
+        operations_center_address: workModality !== 'clinic_only' ? operationsCenterAddress.trim() : null,
         max_coverage_radius_km: workModality !== 'clinic_only' ? maxCoverageRadiusKm : null,
-        extra_locations: extraLocations.map(l => ({
-          name: l.name,
-          address: l.address,
-          phone: l.phone || null
-        })),
-        initial_resources: resources.map(r => ({
-          name: r.name,
-          quantity: r.quantity,
-          location_index: r.locationIndex
-        })),
-        initial_team_members: teamMembers.map(m => ({
-          full_name: m.full_name,
-          email: m.email || null,
-          role: m.role
-        }))
       };
 
       // Prime localStorage con datos de administrador para acceso instantáneo
@@ -361,12 +330,6 @@ function OnboardingContent() {
     );
   }
 
-  // List of location names for resources assignment
-  const allLocationNames = [
-    locationName || 'Sede Principal',
-    ...extraLocations.map(l => l.name)
-  ];
-
   if (isCinematicRunning) {
     return (
       <CinematicProvisioning 
@@ -420,13 +383,11 @@ function OnboardingContent() {
             />
           )}
 
-          {/* STEP 2: Modalidad Operativa y Sedes (Todos los planes, con multi-sede para Pro/Gold) */}
+          {/* STEP 2: Modalidad, Dirección, Reservas y Horarios */}
           {step === 2 && (
-            <StepOperations 
+            <StepOperationsAndSchedule
               workModality={workModality}
               setWorkModality={setWorkModality}
-              locationName={locationName}
-              setLocationName={setLocationName}
               locationAddress={locationAddress}
               setLocationAddress={setLocationAddress}
               locationPhone={locationPhone}
@@ -435,38 +396,16 @@ function OnboardingContent() {
               setOperationsCenterAddress={setOperationsCenterAddress}
               maxCoverageRadiusKm={maxCoverageRadiusKm}
               setMaxCoverageRadiusKm={setMaxCoverageRadiusKm}
-              planType={planType}
-              extraLocations={extraLocations}
-              setExtraLocations={setExtraLocations}
-            />
-          )}
-
-          {/* PLAN PRO / GOLD FLOW (6 Steps) */}
-          {isMultiEntityPlan && step === 3 && (
-            <StepResources 
-              resources={resources}
-              setResources={setResources}
-              locationNames={allLocationNames}
-            />
-          )}
-
-          {isMultiEntityPlan && step === 4 && (
-            <StepTeam 
-              teamMembers={teamMembers}
-              setTeamMembers={setTeamMembers}
-              planType={planType}
-            />
-          )}
-
-          {/* STEP HORARIOS: Step 3 (Basic) o Step 5 (Pro/Gold) */}
-          {((!isMultiEntityPlan && step === 3) || (isMultiEntityPlan && step === 5)) && (
-            <StepScheduling 
+              allowOnlineBooking={allowOnlineBooking}
+              setAllowOnlineBooking={setAllowOnlineBooking}
               workingDays={workingDays}
               toggleWorkingDay={toggleWorkingDay}
               openTime={openTime}
               setOpenTime={setOpenTime}
               closeTime={closeTime}
               setCloseTime={setCloseTime}
+              hasLunchBreak={hasLunchBreak}
+              setHasLunchBreak={setHasLunchBreak}
               lunchStart={lunchStart}
               setLunchStart={setLunchStart}
               lunchEnd={lunchEnd}
@@ -474,9 +413,9 @@ function OnboardingContent() {
             />
           )}
 
-          {/* STEP CATÁLOGO & PROVISIONAMIENTO: Step 4 (Basic) o Step 6 (Pro/Gold) */}
-          {((!isMultiEntityPlan && step === 4) || (isMultiEntityPlan && step === 6)) && (
-            <StepProvisioning 
+          {/* STEP 3: Catálogo y Lanzamiento */}
+          {step === 3 && (
+            <StepProvisioning
               selectedSector={selectedSector}
               clinicName={clinicName}
               loadDemoData={loadDemoData}
