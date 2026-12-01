@@ -173,9 +173,7 @@ function SupportContent() {
     }
   }, [selectedId, fetchTicketDetail]);
 
-  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const uploadImageFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
       toast.error('Solo puedes adjuntar imágenes o capturas de pantalla.');
       return;
@@ -200,7 +198,30 @@ function SupportContent() {
       toast.error(err.message || 'No se pudo adjuntar la imagen.');
     } finally {
       setUploadingImage(false);
-      if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await uploadImageFile(file);
+    if (e.target) e.target.value = '';
+  };
+
+  const handlePasteReply = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith('image/')) {
+        const blob = items[i].getAsFile();
+        if (blob) {
+          e.preventDefault();
+          const ext = items[i].type.split('/')[1] || 'png';
+          const file = new File([blob], `captura_${Date.now()}.${ext}`, { type: items[i].type });
+          await uploadImageFile(file);
+          return;
+        }
+      }
     }
   };
 
@@ -633,8 +654,9 @@ function SupportContent() {
                   <Textarea
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
+                    onPaste={handlePasteReply}
                     rows={2}
-                    placeholder="Escribe una respuesta o añade más detalles..."
+                    placeholder="Escribe una respuesta o pega una captura (Ctrl+V)..."
                     className="rounded-xl text-xs resize-none flex-1"
                   />
 
@@ -657,7 +679,7 @@ function SupportContent() {
 
       {/* Modal para crear ticket o sugerencia manualmente */}
       <Dialog open={showNewModal} onOpenChange={setShowNewModal}>
-        <DialogContent className="rounded-2xl max-w-lg">
+        <DialogContent className="rounded-2xl max-w-lg p-6 sm:p-7">
           <DialogHeader>
             <DialogTitle className="font-serif text-xl">Nueva Consulta o Sugerencia</DialogTitle>
             <DialogDescription className="text-xs text-stone-500">

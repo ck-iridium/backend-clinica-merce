@@ -201,9 +201,7 @@ export default function SaaSSupportManager({ accessToken }: SaaSSupportManagerPr
     }
   };
 
-  const handleUploadAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const uploadAttachmentFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
       toast.error('Solo se permiten capturas de imagen.');
       return;
@@ -227,7 +225,30 @@ export default function SaaSSupportManager({ accessToken }: SaaSSupportManagerPr
       toast.error(err.message || 'No se pudo adjuntar la captura.');
     } finally {
       setUploadingAttachment(false);
-      if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleUploadAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await uploadAttachmentFile(file);
+    if (e.target) e.target.value = '';
+  };
+
+  const handlePasteReply = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith('image/')) {
+        const blob = items[i].getAsFile();
+        if (blob) {
+          e.preventDefault();
+          const ext = items[i].type.split('/')[1] || 'png';
+          const file = new File([blob], `captura_${Date.now()}.${ext}`, { type: items[i].type });
+          await uploadAttachmentFile(file);
+          return;
+        }
+      }
     }
   };
 
@@ -594,7 +615,7 @@ export default function SaaSSupportManager({ accessToken }: SaaSSupportManagerPr
 
       {/* Modal de Conversación y Gestión de Ticket */}
       <Dialog open={!!editingTicket} onOpenChange={(open) => !open && setEditingTicket(null)}>
-        <DialogContent className="rounded-2xl max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+        <DialogContent className="rounded-2xl max-w-3xl max-h-[90vh] flex flex-col overflow-hidden p-6 sm:p-7">
           <DialogHeader>
             <DialogTitle className="font-serif text-xl pr-6">
               {editingTicket?.title}
@@ -776,8 +797,9 @@ export default function SaaSSupportManager({ accessToken }: SaaSSupportManagerPr
                     <Textarea
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
+                      onPaste={handlePasteReply}
                       rows={2}
-                      placeholder="Escribe una respuesta para el cliente..."
+                      placeholder="Escribe una respuesta o pega una captura (Ctrl+V)..."
                       className="rounded-xl text-xs resize-none flex-1"
                     />
 
