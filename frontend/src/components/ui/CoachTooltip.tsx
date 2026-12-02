@@ -102,7 +102,7 @@ export default function CoachTooltip({ targetId, content, onClose }: CoachToolti
 
   return (
     <div
-      className="absolute z-[9999] -translate-x-1/2 flex flex-col items-center pointer-events-auto"
+      className="absolute z-[100] -translate-x-1/2 flex flex-col items-center pointer-events-auto"
       style={{ top: coords.top, left: coords.left }}
     >
       {/* Flecha apuntando hacia arriba */}
