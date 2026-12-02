@@ -32,6 +32,7 @@ const footerTranslations: Record<string, Record<string, string>> = {
     'footer.cookies': 'Cookies',
     'footer.legal': 'Aviso Legal',
     'footer.booking_conditions': 'Condiciones de Reserva',
+    'footer.created_with': 'Creado con',
     'common.closed': 'Cerrado',
     'common.days.1': 'Lunes',
     'common.days.2': 'Martes',
@@ -60,6 +61,7 @@ const footerTranslations: Record<string, Record<string, string>> = {
     'footer.cookies': 'Cookies Policy',
     'footer.legal': 'Legal Notice',
     'footer.booking_conditions': 'Booking Conditions',
+    'footer.created_with': 'Made with',
     'common.closed': 'Closed',
     'common.days.1': 'Monday',
     'common.days.2': 'Tuesday',
@@ -88,6 +90,7 @@ const footerTranslations: Record<string, Record<string, string>> = {
     'footer.cookies': 'Cookies',
     'footer.legal': 'Mentions Légales',
     'footer.booking_conditions': 'Conditions de Réservation',
+    'footer.created_with': 'Créé avec',
     'common.closed': 'Fermé',
     'common.days.1': 'Lundi',
     'common.days.2': 'Mardi',
@@ -125,6 +128,8 @@ export default function Footer({ initialSettings }: FooterProps = {}) {
   const [settings, setSettings] = useState<any>(initialSettings || null);
   const [siteContent, setSiteContent] = useState<any>(null);
   const [logoError, setLogoError] = useState(false);
+  const [planType, setPlanType] = useState<string>('pro');
+  const [tenantSlug, setTenantSlug] = useState<string>('');
 
   useEffect(() => {
     if (initialSettings) {
@@ -156,6 +161,16 @@ export default function Footer({ initialSettings }: FooterProps = {}) {
       .then(data => {
         if (data && typeof data === 'object') {
           setSiteContent(data);
+        }
+      })
+      .catch(() => { });
+
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/settings/limits`, { headers })
+      .then(res => res.json())
+      .then(data => {
+        if (data && typeof data === 'object') {
+          if (data.plan_type) setPlanType(String(data.plan_type).toLowerCase());
+          if (data.tenant_slug) setTenantSlug(String(data.tenant_slug));
         }
       })
       .catch(() => { });
@@ -384,6 +399,17 @@ export default function Footer({ initialSettings }: FooterProps = {}) {
               © {new Date().getFullYear()} {settings?.clinic_name || 'Centro'}. {translateStatic('footer.rights_reserved', "Todos los derechos reservados.")}
             </div>
             <LanguageSelector upward={true} />
+            {planType !== 'gold' && planType !== 'elite' && (
+              <a
+                href={`https://www.probookia.com?utm_source=tenant_footer&utm_medium=referral&utm_campaign=${encodeURIComponent(tenantSlug || 'tenant')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[10px] font-bold uppercase tracking-[0.2em] text-stone-500 hover:text-white transition-colors"
+              >
+                {translateStatic('footer.created_with', 'Creado con')}{' '}
+                <span className="text-stone-300 hover:text-primary transition-colors">ProBookia</span>
+              </a>
+            )}
           </div>
 
           <nav className="flex flex-wrap items-center justify-center md:justify-end gap-x-8 gap-y-4">
