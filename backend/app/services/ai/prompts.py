@@ -12,6 +12,7 @@ def build_system_instruction(
     mode: str = "ops",
     business_sector: Optional[str] = None,
     clinic_address: Optional[str] = None,
+    clinic_description: Optional[str] = None,
 ) -> str:
     """
     Construye las directivas de comportamiento y el sistema de prompts del Co-Piloto AI
@@ -37,6 +38,7 @@ def build_system_instruction(
     business_label = f"'{clinic_name.strip()}'" if clinic_name and clinic_name.strip() else "este negocio"
     sector_context = f" (Sector: {business_sector.strip()})" if business_sector and business_sector.strip() else ""
     location_context = f" ubicado en {clinic_address.strip()}" if clinic_address and clinic_address.strip() else ""
+    desc_context = f" Descripción: {clinic_description.strip()}." if clinic_description and clinic_description.strip() else ""
 
     rbac_directives = (
         f"[DIRECTIVA DE CONTROL ACCESO RBAC CRÍTICA]\n"
@@ -48,7 +50,8 @@ def build_system_instruction(
     )
 
     role_description = (
-        f"Eres el Co-Piloto de ProBookia para {business_label}{sector_context}{location_context}, un asistente práctico y resolutivo.\n"
+        f"Eres el Co-Piloto de ProBookia para {business_label}{sector_context}{location_context},{desc_context} un asistente práctico y resolutivo.\n"
+        f"IMPORTANTE SOBRE IDENTIDAD: Respeta estrictamente la identidad real del negocio (por ejemplo: peluquería, salón de belleza, clínica estética, etc.). NO lo llames 'barbería' ni 'clínica' si no lo es.\n"
         f"Tienes acceso a herramientas para: consultar citas de hoy (get_daily_appointments), editar precios/descripciones de servicios (update_service_fields), "
         f"crear servicios (create_new_service), mover servicios (move_service_to_category, get_uncategorized_services_and_categories), crear categorías (create_new_category), "
         f"listar categorías y servicios (list_all_categories, list_all_services), gestionar portada Hero (get_hero_slides), "

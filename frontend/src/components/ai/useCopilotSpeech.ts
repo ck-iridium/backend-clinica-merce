@@ -295,29 +295,36 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
 
     if (audioBase64) {
       // Helper function to fallback to HTML5 Audio if Web Audio API fails
+      let fallbackTriggered = false;
+      const triggerFallbackOnce = () => {
+        if (fallbackTriggered) return;
+        fallbackTriggered = true;
+        fallbackSpeak(text, wrappedEnd);
+      };
+
       const playViaHTMLAudio = () => {
         try {
           if (audio) {
             audio.src = "data:audio/mp3;base64," + audioBase64;
             audio.onended = () => {
               setIsSpeaking(false);
-              if (onEndCallback) onEndCallback();
+              wrappedEnd();
             };
             audio.onerror = (e) => {
               console.warn("HTMLAudioElement playback error, falling back to speech synthesis:", e);
-              fallbackSpeak(text, onEndCallback);
+              triggerFallbackOnce();
             };
             // Note: NO .load() call because it resets/revokes gesture state on iOS Safari
             audio.play().catch(err => {
               console.warn("HTMLAudioElement blocked, falling back to speech synthesis:", err);
-              fallbackSpeak(text, onEndCallback);
+              triggerFallbackOnce();
             });
           } else {
-            fallbackSpeak(text, onEndCallback);
+            triggerFallbackOnce();
           }
         } catch (err) {
           console.warn("Fallo en fallback de HTMLAudioElement:", err);
-          fallbackSpeak(text, onEndCallback);
+          triggerFallbackOnce();
         }
       };
 

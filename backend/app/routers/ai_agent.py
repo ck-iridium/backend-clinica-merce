@@ -98,6 +98,7 @@ def ai_webmaster_chat(request: schemas.AIChatRequest, db: Session = Depends(get_
         mode=mode,
         business_sector=settings.business_sector if settings else None,
         clinic_address=settings.clinic_address if settings else None,
+        clinic_description=settings.clinic_description if settings else None,
     )
 
     if actions_remaining is not None and actions_remaining <= 0:
