@@ -75,6 +75,35 @@ function base64ToArrayBuffer(base64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+// Soft futuristic harmonic chime via Web Audio API (no external files)
+function playFuturisticChime(type: 'start' | 'end') {
+  if (typeof window === 'undefined') return;
+  try {
+    const ctx = getPersistentAudioContext();
+    if (!ctx || ctx.state === 'suspended') return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    if (type === 'start') {
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.11);
+    } else {
+      osc.frequency.setValueAtTime(783.99, now);
+      osc.frequency.exponentialRampToValueAtTime(587.33, now + 0.12);
+    }
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.045, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  } catch {
+    // silent fallback
+  }
+}
+
 export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCopilotSpeechOptions) {
   const [isSpeaking, setIsSpeaking] = useState(false);
 
@@ -213,6 +242,12 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
       setTimeout(triggerCallback, backupDelay);
 
       setIsSpeaking(true);
+    playFuturisticChime('start');
+
+    const wrappedEnd = () => {
+      playFuturisticChime('end');
+      if (onEndCallback) onEndCallback();
+    };
       window.speechSynthesis.speak(utterance);
     } catch (e) {
       console.warn('Speech synthesis fail:', e);
@@ -251,6 +286,12 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
     }
 
     setIsSpeaking(true);
+    playFuturisticChime('start');
+
+    const wrappedEnd = () => {
+      playFuturisticChime('end');
+      if (onEndCallback) onEndCallback();
+    };
 
     if (audioBase64) {
       // Helper function to fallback to HTML5 Audio if Web Audio API fails

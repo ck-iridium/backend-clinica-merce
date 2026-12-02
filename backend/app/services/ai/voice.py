@@ -101,7 +101,7 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
             except Exception as model_err:
                 logger.warning(f"gemini-3.8-flash-tts falló ({model_err}), reintentando con fallback...")
                 fallback_model = genai.GenerativeModel(
-                    model_name="gemini-2.5-flash-preview-tts",
+                    model_name="gemini-3.8-flash-lite-tts",
                     generation_config=generation_config
                 )
                 future_fb = executor.submit(fallback_model.generate_content, prompt_voice)
