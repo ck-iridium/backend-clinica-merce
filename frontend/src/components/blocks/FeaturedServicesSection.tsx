@@ -182,12 +182,12 @@ export default function FeaturedServicesSection({
                   {/* Contenido en Overlay */}
                   <div className="relative z-20 text-white">
                     <div className="flex items-center gap-3 mb-2 flex-wrap">
-                      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d4af37] bg-black/40 px-2.5 py-1 rounded-full border border-white/10 backdrop-blur-md">
+                      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white bg-primary px-2.5 py-1 rounded-full border border-white/20 shadow-sm">
                         {isLead ? 'Tratamiento Estrella' : 'Destacado'}
                       </span>
                       {showDuration && svc.duration_minutes && (
-                        <span className="text-white/80 text-xs flex items-center gap-1 font-medium bg-black/30 px-2 py-0.5 rounded-full backdrop-blur-sm">
-                          <Clock className="w-3 h-3 text-[#d4af37]" />
+                        <span className="text-white text-xs flex items-center gap-1 font-medium bg-black/35 px-2.5 py-0.5 rounded-full backdrop-blur-sm border border-white/10">
+                          <Clock className="w-3 h-3 text-white" />
                           {svc.duration_minutes} min
                         </span>
                       )}
@@ -223,14 +223,14 @@ export default function FeaturedServicesSection({
                         {isOnlineBookingAllowed ? (
                           <Link
                             href={`/reservar?servicio=${svc.id}&nombre=${encodeURIComponent(svc.name)}`}
-                            className="px-4 py-2 rounded-xl bg-[#d4af37] hover:bg-[#b08e23] text-stone-950 text-xs font-bold transition-all shadow-sm active:scale-95"
+                            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold transition-all shadow-sm active:scale-95"
                           >
                             Reservar
                           </Link>
                         ) : (
                           <a
                             href={clinicPhone ? `tel:${clinicPhone.replace(/\s+/g, '')}` : '/contacto'}
-                            className="px-4 py-2 rounded-xl bg-[#d4af37] hover:bg-[#b08e23] text-stone-950 text-xs font-bold transition-all shadow-sm active:scale-95 flex items-center gap-1.5"
+                            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold transition-all shadow-sm active:scale-95 flex items-center gap-1.5"
                           >
                             <Phone className="w-3 h-3" />
                             <span>Llamar</span>

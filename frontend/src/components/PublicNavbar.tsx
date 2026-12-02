@@ -146,8 +146,8 @@ function MegaMenuServiceCard({ svc, getFullUrl, onClick, isLarge, isParentOpen, 
 
       {/* Floating Duration Badge - Top Right */}
       <div className={`absolute top-4 right-4 z-30 transition-all duration-500 ${isHovered ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-8'}`}>
-        <div className="bg-black/40 backdrop-blur-md px-3 py-1 rounded-luxury-btn border border-white/10 shadow-xl">
-          <span className="text-primary text-[12px] font-black uppercase tracking-[0.1em]">
+        <div className="bg-primary backdrop-blur-md px-3 py-1 rounded-luxury-btn border border-white/20 shadow-xl">
+          <span className="text-white text-[12px] font-black uppercase tracking-[0.1em]">
             {svc.duration_minutes} min
           </span>
         </div>

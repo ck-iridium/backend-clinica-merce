@@ -161,7 +161,7 @@ export default function CategoriesCatalogSection({
                   {/* Contenido */}
                   <div className="relative z-20 text-white">
                     <div className="flex items-center justify-between gap-4 mb-2">
-                      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d4af37] bg-black/40 px-3 py-1 rounded-full border border-white/10 backdrop-blur-md">
+                      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white bg-primary px-3 py-1 rounded-full border border-white/20 shadow-sm">
                         Especialidad
                       </span>
                       {showCount && count > 0 && (
