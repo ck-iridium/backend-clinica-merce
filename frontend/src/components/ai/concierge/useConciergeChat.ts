@@ -175,13 +175,12 @@ export function useConciergeChat() {
 
     } catch (err: any) {
       console.error('Error en Concierge Widget:', err);
-      const errMsg = 'En este momento estoy actualizando la información de citas. Puedes consultar nuestro catálogo y reservar directamente tu cita con el botón de reserva.';
+      const errMsg = 'Lo siento, he tenido un problema momentáneo de conexión. Por favor, inténtalo de nuevo en unos segundos o consúltanos desde Contacto.';
       setMessages((prev) => [
         ...prev,
         {
           role: 'model',
           content: errMsg,
-          action: { type: 'booking', url: '/reservar' },
         },
       ]);
       speakText(errMsg);

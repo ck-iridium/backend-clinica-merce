@@ -191,7 +191,7 @@ export default function ConciergeMessages({
                     <button
                       type="button"
                       onClick={() => onNavigateUrl(msg.action?.url || '/reservar')}
-                      className="mt-1.5 w-full bg-[#d4af37] hover:bg-[#bfa030] text-stone-950 font-bold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 transition-all duration-300 shadow-sm hover:shadow-md active:scale-95"
+                      className="mt-1.5 w-full bg-primary hover:bg-primary/90 text-white font-bold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 transition-all duration-300 shadow-sm hover:shadow-md active:scale-95"
                     >
                       <span>Reservar Cita Ahora</span>
                       <ArrowRight className="w-3.5 h-3.5" />
