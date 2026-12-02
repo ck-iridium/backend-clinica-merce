@@ -9,6 +9,7 @@ interface UseCopilotSpeechOptions {
 }
 
 // Persistent singletons to reuse across voice playbacks and bypass iOS Safari autoplay restrictions
+const SILENT_WAV_DATA_URI = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==";
 let persistentAudio: HTMLAudioElement | null = null;
 let persistentAudioContext: AudioContext | null = null;
 let persistentAnalyser: AnalyserNode | null = null;
@@ -16,6 +17,7 @@ let activeSource: AudioBufferSourceNode | null = null;
 let activeUtterance: SpeechSynthesisUtterance | null = null;
 let activeFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 let activePlaybackId = 0;
+let lastGlobalSpoken: { text: string; at: number } = { text: '', at: 0 };
 
 export const getPersistentAnalyser = (ctx?: AudioContext | null): AnalyserNode | null => {
   if (typeof window === 'undefined') return null;
@@ -39,7 +41,7 @@ const getPersistentAudio = () => {
   if (!persistentAudio) {
     try {
       persistentAudio = new Audio();
-      persistentAudio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==";
+      persistentAudio.src = SILENT_WAV_DATA_URI;
     } catch (e) {
       console.warn("No se pudo instanciar HTMLAudioElement en este entorno:", e);
       persistentAudio = null;
@@ -140,6 +142,9 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
         audio.onerror = null;
         audio.pause();
         audio.currentTime = 0;
+        if (audio.src !== SILENT_WAV_DATA_URI) {
+          audio.src = SILENT_WAV_DATA_URI;
+        }
       } catch (e) {}
     }
   }, []);
@@ -153,7 +158,7 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
   const unlockAudioContext = useCallback(() => {
     if (isMuted || typeof window === 'undefined') return;
     try {
-      if (window.speechSynthesis) {
+      if (window.speechSynthesis && !window.speechSynthesis.speaking) {
         const silentUtterance = new SpeechSynthesisUtterance('');
         silentUtterance.volume = 0;
         window.speechSynthesis.speak(silentUtterance);
@@ -163,9 +168,13 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
         ctx.resume().catch(() => {});
       }
       const audio = getPersistentAudio();
-      if (audio) {
+      if (audio && audio.paused && !activeSource) {
+        if (audio.src !== SILENT_WAV_DATA_URI) {
+          audio.src = SILENT_WAV_DATA_URI;
+        }
         audio.play().then(() => {
           audio.pause();
+          audio.currentTime = 0;
         }).catch(() => {});
       }
     } catch (e) {
@@ -249,7 +258,7 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
       };
 
       const wordCount = text.split(/\s+/).length;
-      const backupDelay = Math.max(2000, wordCount * 180 + 1000);
+      const backupDelay = Math.max(4000, wordCount * 450 + 2500);
       if (activeFallbackTimer) clearTimeout(activeFallbackTimer);
       activeFallbackTimer = setTimeout(triggerCallback, backupDelay);
 
@@ -272,11 +281,15 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
     const cleanText = (text || '').trim();
     if (!cleanText) return;
 
-    // Anti-duplicado: ignorar llamadas idénticas en menos de 1.5s
+    // Anti-duplicado global y por instancia: ignorar llamadas idénticas en menos de 3.5s
     const now = Date.now();
-    if (lastSpokenRef.current.text === cleanText && now - lastSpokenRef.current.at < 1500) {
+    if (
+      (lastGlobalSpoken.text === cleanText && now - lastGlobalSpoken.at < 3500) ||
+      (lastSpokenRef.current.text === cleanText && now - lastSpokenRef.current.at < 3500)
+    ) {
       return;
     }
+    lastGlobalSpoken = { text: cleanText, at: now };
     lastSpokenRef.current = { text: cleanText, at: now };
 
     stopSpeaking();
@@ -299,22 +312,33 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
         fallbackSpeak(cleanText, currentId, wrappedEnd);
       };
 
+      let htmlPlayStarted = false;
       const playViaHTMLAudio = () => {
-        if (currentId !== activePlaybackId) return;
+        if (htmlPlayStarted || currentId !== activePlaybackId) return;
+        htmlPlayStarted = true;
         try {
           const audio = getPersistentAudio();
           if (audio) {
             const mime = audioBase64.startsWith('UklGR') ? 'audio/wav' : 'audio/mp3';
-            audio.src = `data:${mime};base64,${audioBase64}`;
             audio.onended = () => {
+              audio.onended = null;
+              audio.onerror = null;
+              if (audio.src !== SILENT_WAV_DATA_URI) {
+                audio.src = SILENT_WAV_DATA_URI;
+              }
               if (currentId !== activePlaybackId) return;
               setIsSpeaking(false);
               wrappedEnd();
             };
             audio.onerror = () => {
+              audio.onended = null;
+              audio.onerror = null;
+              if (currentId !== activePlaybackId) return;
               triggerFallbackOnce();
             };
+            audio.src = `data:${mime};base64,${audioBase64}`;
             audio.play().catch(() => {
+              if (currentId !== activePlaybackId) return;
               triggerFallbackOnce();
             });
           } else {
@@ -380,18 +404,25 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
                 ])
               : Promise.resolve();
 
+          let decodeHandled = false;
           resumePromise.then(() => {
             if (currentId !== activePlaybackId) return;
             ctx.decodeAudioData(
               arrayBuffer,
               (decodedBuffer) => {
+                if (decodeHandled || currentId !== activePlaybackId) return;
+                decodeHandled = true;
                 playBuffer(decodedBuffer);
               },
               () => {
+                if (decodeHandled || currentId !== activePlaybackId) return;
+                decodeHandled = true;
                 playViaHTMLAudio();
               }
             );
           }).catch(() => {
+            if (decodeHandled || currentId !== activePlaybackId) return;
+            decodeHandled = true;
             playViaHTMLAudio();
           });
           return;

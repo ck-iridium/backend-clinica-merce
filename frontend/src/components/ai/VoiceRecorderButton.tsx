@@ -118,9 +118,12 @@ export default function VoiceRecorderButton({
         }
       };
 
+      let hasSubmittedResult = false;
       recognition.onresult = (event: any) => {
+        if (hasSubmittedResult) return;
         const transcript = event.results?.[0]?.[0]?.transcript;
         if (transcript && transcript.trim()) {
+          hasSubmittedResult = true;
           toast.success(isFr ? 'Audio transcrit avec succès.' : isEn ? 'Audio transcribed successfully.' : 'Audio transcrito con éxito.');
           if (onVoiceTranscribedRef.current) {
             onVoiceTranscribedRef.current(transcript);

@@ -19,6 +19,8 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
         text_clean = re.sub(r'_+', '', text_clean)
         text_clean = re.sub(r'#+', '', text_clean)
         text_clean = re.sub(r'\s+', ' ', text_clean).strip()
+        if not text_clean:
+            return None
 
         genai.configure(api_key=api_key)
         voice_name = "Algieba" if voice_gender == "male" else "Zephyr"

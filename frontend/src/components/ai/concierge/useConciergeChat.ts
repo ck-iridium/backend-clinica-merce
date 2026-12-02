@@ -52,6 +52,8 @@ export function useConciergeChat() {
     { role: 'model', content: welcomeText }
   ]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isSendingRef = useRef(false);
+  const handleSendRef = useRef<(textToSend?: unknown) => Promise<void>>(async () => {});
 
   // 3. Voz TTS y Reconocimiento de Voz
   const audioLanguage = language === 'fr' ? 'fr-FR' : language === 'en' ? 'en-US' : 'es-ES';
@@ -105,10 +107,13 @@ export function useConciergeChat() {
       recognition.onend = () => setIsListening(false);
       recognition.onerror = () => setIsListening(false);
 
+      let hasSubmittedResult = false;
       recognition.onresult = (event: any) => {
+        if (hasSubmittedResult) return;
         const transcript = event.results?.[0]?.[0]?.transcript;
-        if (transcript) {
-          handleSend(transcript);
+        if (transcript && transcript.trim()) {
+          hasSubmittedResult = true;
+          handleSendRef.current(transcript);
         }
       };
 
@@ -127,7 +132,8 @@ export function useConciergeChat() {
 
     const explicitText = typeof textToSend === 'string' ? textToSend.trim() : '';
     const queryText = (explicitText || input).trim();
-    if (!queryText || isLoading) return;
+    if (!queryText || isSendingRef.current || isLoading) return;
+    isSendingRef.current = true;
 
     setInput('');
     const updatedMessages: ConciergeMessage[] = [...messages, { role: 'user', content: queryText }];
@@ -190,9 +196,11 @@ export function useConciergeChat() {
       ]);
       speakText(errMsg);
     } finally {
+      isSendingRef.current = false;
       setIsLoading(false);
     }
   };
+  handleSendRef.current = handleSend;
 
   const handleOptionClick = (opt: ConciergeOptionItem) => {
     const rawVal = (opt.action_value || opt.title || '').trim();

@@ -67,6 +67,7 @@ export function useCopilotChat({
     { role: 'model', content: getWelcomeMessage() },
   ]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isSendingRef = useRef(false);
 
   // 1. Sincronizar estado abierto con la UI global
   useEffect(() => {
@@ -272,7 +273,8 @@ export function useCopilotChat({
     const explicitText = typeof textToSend === 'string' ? textToSend.trim() : '';
     let queryText = explicitText || input.trim();
     if (!queryText && !attachedFile) return;
-    if (isLoading || isUploading) return;
+    if (isSendingRef.current || isLoading || isUploading) return;
+    isSendingRef.current = true;
 
     if (attachedFile) {
       if (attachedFile.type === 'text') {
@@ -299,6 +301,7 @@ export function useCopilotChat({
     }
 
     if (!tenantId) {
+      isSendingRef.current = false;
       toast.error('Sesión no válida: Identificador de inquilino (Tenant ID) ausente.');
       return;
     }
@@ -452,6 +455,7 @@ export function useCopilotChat({
       setMessages((prev) => [...prev, { role: 'model', content: errMsg }]);
       speakText(errMsg);
     } finally {
+      isSendingRef.current = false;
       setIsLoading(false);
     }
   };

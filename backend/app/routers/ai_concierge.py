@@ -137,16 +137,16 @@ def public_concierge_chat(
         locations_desc_lines.append(f"- Sede: {loc.name} [ID: {loc.id}]{addr_part}")
     locations_info_str = "\n".join(locations_desc_lines) if locations_desc_lines else "Sede central"
 
-    clean_phone_digits = re.sub(r'\D', '', clinic_phone or '')
-    clean_whatsapp_digits = re.sub(r'\D', '', whatsapp_number or '')
-    phone_action_val = f"tel:{clean_phone_digits}" if clean_phone_digits else f"tel:{clinic_phone}"
-    whatsapp_url = f"https://wa.me/{clean_whatsapp_digits}" if clean_whatsapp_digits else None
-
     # Modalidad de trabajo y reservas online
     allow_online_booking = getattr(settings, "allow_online_booking", True) is not False
     whatsapp_number = getattr(settings, "whatsapp_number", None) or clinic_phone
     work_modality = getattr(settings, "work_modality", "clinic_only") or "clinic_only"
     has_home_service = work_modality in ("both", "home_only")
+
+    clean_phone_digits = re.sub(r'\D', '', clinic_phone or '')
+    clean_whatsapp_digits = re.sub(r'\D', '', whatsapp_number or '')
+    phone_action_val = f"tel:{clean_phone_digits}" if clean_phone_digits else f"tel:{clinic_phone}"
+    whatsapp_url = f"https://wa.me/{clean_whatsapp_digits}" if clean_whatsapp_digits else None
 
     location_option_names = [loc.name for loc in active_locations]
     if has_home_service:

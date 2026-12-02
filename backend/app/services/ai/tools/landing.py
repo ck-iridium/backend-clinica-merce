@@ -1665,16 +1665,22 @@ def update_featured_services_config(
             current_cfg["show_duration"] = bool(show_duration)
 
         matched_names = []
+        skipped_internal = []
         if service_names_or_slugs is not None:
             all_services = db.query(models.Service).filter(
                 models.Service.tenant_id == tenant_id,
                 models.Service.is_active == True
             ).all()
+            web_services = [
+                srv for srv in all_services
+                if (srv.is_visible_on_web is not False) and (srv.is_product is not True)
+            ]
             selected_ids = []
             for raw_item in service_names_or_slugs:
                 clean_item = normalize_slug_str(raw_item)
                 raw_lower = str(raw_item).strip().lower()
-                for srv in all_services:
+                matched_web = None
+                for srv in web_services:
                     s_slug_norm = normalize_slug_str(srv.slug or "")
                     s_name_norm = normalize_slug_str(srv.name or "")
                     if (
@@ -1683,16 +1689,34 @@ def update_featured_services_config(
                         or s_name_norm == clean_item
                         or (clean_item and clean_item in s_name_norm)
                     ):
-                        if str(srv.id) not in selected_ids:
-                            selected_ids.append(str(srv.id))
-                            matched_names.append(srv.name)
+                        matched_web = srv
                         break
+                if matched_web:
+                    if str(matched_web.id) not in selected_ids:
+                        selected_ids.append(str(matched_web.id))
+                        matched_names.append(matched_web.name)
+                else:
+                    for srv in all_services:
+                        s_slug_norm = normalize_slug_str(srv.slug or "")
+                        s_name_norm = normalize_slug_str(srv.name or "")
+                        if (
+                            str(srv.id).lower() == raw_lower
+                            or s_slug_norm == clean_item
+                            or s_name_norm == clean_item
+                            or (clean_item and clean_item in s_name_norm)
+                        ):
+                            skipped_internal.append(srv.name)
+                            break
             current_cfg["service_ids"] = selected_ids
 
         update_site_content(db, schemas.SiteContentUpdate(featured_services_config=current_cfg))
         status_txt = "activado" if current_cfg.get("enabled") else "desactivado"
         extra = f" con servicios: {', '.join(matched_names)}" if matched_names else ""
-        return f"Éxito: El bloque de Servicios Destacados en la portada ha quedado {status_txt} (diseño: {current_cfg.get('layout_style', 'bento')}){extra}."
+        warn_txt = (
+            f" Aviso: se omitieron por ser Solo TPV o Productos (no visibles en web): {', '.join(skipped_internal)}."
+            if skipped_internal else ""
+        )
+        return f"Éxito: El bloque de Servicios Destacados en la portada ha quedado {status_txt} (diseño: {current_cfg.get('layout_style', 'bento')}){extra}.{warn_txt}"
     except Exception as e:
         db.rollback()
         logger.error(f"Error en update_featured_services_config: {e}")
