@@ -217,6 +217,7 @@ export default function AICopilotWidget() {
               isLoading={isLoading}
               messagesEndRef={messagesEndRef}
               onSendMessage={(msg) => handleSend(typeof msg === 'string' ? msg : undefined)}
+              onNavigateUrl={(url) => router.push(url)}
               userAvatarUrl={userAvatar}
               userName={authUserName}
               language={language}

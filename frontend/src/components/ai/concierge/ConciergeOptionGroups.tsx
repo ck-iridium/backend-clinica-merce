@@ -110,7 +110,11 @@ export default function ConciergeOptionGroups({
                 ))}
               </div>
             ) : (
-              <div className="flex flex-col gap-2 w-full">
+              <div
+                className={`flex flex-col gap-2 w-full ${
+                  itemsInGroup.length > 5 ? 'max-h-60 overflow-y-auto pr-1' : ''
+                }`}
+              >
                 {itemsInGroup.map((opt, optIdx) => {
                   const isSelected = isMultiGroup
                     ? currentMsgSelections[grpName] === opt.action_value

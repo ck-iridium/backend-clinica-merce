@@ -6,6 +6,7 @@ from typing import Optional
 
 from .... import models, schemas
 from ....database import SessionLocal, current_tenant_var
+from ..visual_lists import append_visual_list
 
 logger = logging.getLogger("ai_agent_tools_services")
 
@@ -559,7 +560,29 @@ def get_uncategorized_services_and_categories() -> str:
         db.close()
 
 
-def list_all_services(canal: str = "all") -> str:
+def build_service_visual_items(services: list, cat_map: dict) -> list:
+    """Construye los ítems estructurados de servicios para renderizado visual sin TTS."""
+    visual_items = []
+    for s in services:
+        cat_name = cat_map.get(s.category_id, "General")
+        dur_txt = f"{s.duration_minutes} min" if s.duration_minutes else None
+        sub_parts = [cat_name]
+        if dur_txt:
+            sub_parts.append(dur_txt)
+        channel_short = service_channel_label(s).split(" (")[0]
+        visual_items.append({
+            "id": str(s.id),
+            "title": s.name,
+            "subtitle": " · ".join(sub_parts),
+            "badge": f"{s.price}€" if s.price is not None else None,
+            "secondary_badge": channel_short,
+            "action_url": f"/dashboard/services?edit={s.slug or s.id}",
+            "action_prompt": f"Quiero consultar o editar el servicio '{s.name}'",
+        })
+    return visual_items
+
+
+def list_all_services(canal: str = "all", mostrar_en_chat: bool = False) -> str:
     """
     Obtiene el listado y el desglose exacto del catálogo activo separando claramente:
     - Servicios visibles en la Web Pública y Portada ('web': incluye 'Web y TPV' y 'Solo Web', excluye 'Solo TPV' y 'Productos').
@@ -573,6 +596,7 @@ def list_all_services(canal: str = "all") -> str:
             - 'pos_only' (o 'tpv'): SOLO servicios internos marcados como 'Solo TPV' (ocultos en web).
             - 'products': SOLO productos físicos.
             - 'all' (por defecto): Devuelve el resumen completo separado por canales.
+        mostrar_en_chat: Si es True, adjunta una tarjeta visual interactiva con el listado completo en el chat (sin leerlo por voz). Úsalo siempre que el usuario pida que le listes o muestres los servicios.
     """
     db = SessionLocal()
     try:
@@ -644,6 +668,21 @@ def list_all_services(canal: str = "all") -> str:
             )
 
         filtered = filter_services_by_scope(services, scope)
+        if mostrar_en_chat and filtered:
+            scope_titles_ui = {
+                "web": "Servicios visibles en Web Pública",
+                "web_only": "Servicios Solo Web",
+                "pos_only": "Tarifas internas Solo TPV",
+                "products": "Productos físicos",
+                "all": "Catálogo completo activo",
+            }
+            append_visual_list(
+                title=scope_titles_ui.get(scope, "Catálogo de servicios"),
+                summary=f"{len(filtered)} elemento(s)",
+                kind="services",
+                items=build_service_visual_items(filtered, cat_map),
+            )
+
         if scope != "all":
             scope_titles = {
                 "web": "SERVICIOS VISIBLES EN WEB PÚBLICA Y PORTADA",

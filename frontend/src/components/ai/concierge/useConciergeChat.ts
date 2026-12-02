@@ -63,17 +63,12 @@ export function useConciergeChat() {
     audioLanguage
   });
 
-  // 4. Auto-scroll suave + locución única de bienvenida al abrir
-  const hasSpokenWelcomeRef = useRef(false);
+  // 4. Auto-scroll suave al abrir o recibir mensajes (el saludo inicial es solo texto)
   useEffect(() => {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-      if (!hasSpokenWelcomeRef.current && messages.length === 1 && !isMuted) {
-        hasSpokenWelcomeRef.current = true;
-        speakText(welcomeText);
-      }
     }
-  }, [messages, isOpen, isMuted, speakText, welcomeText]);
+  }, [messages, isOpen]);
 
   // 5. Reconocimiento de Voz del Navegador (Web Speech API)
   const recognitionRef = useRef<any>(null);

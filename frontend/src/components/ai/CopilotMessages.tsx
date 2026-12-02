@@ -4,10 +4,12 @@ import React, { useState, RefObject } from 'react';
 import { Bot, ZoomIn, ExternalLink, X, Lightbulb, Wrench, MessageCircle } from 'lucide-react';
 import ChromaticOrb from './ChromaticOrb';
 import SupportTicketDraftCard, { TicketDraftPayload } from './SupportTicketDraftCard';
+import CopilotVisualListCard, { CopilotVisualList } from './CopilotVisualListCard';
 
 interface Message {
   role: 'user' | 'model';
   content: string;
+  visualLists?: CopilotVisualList[];
 }
 
 interface CopilotMessagesProps {
@@ -15,6 +17,7 @@ interface CopilotMessagesProps {
   isLoading: boolean;
   messagesEndRef: RefObject<HTMLDivElement>;
   onSendMessage?: (text: string) => void;
+  onNavigateUrl?: (url: string) => void;
   userAvatarUrl?: string | null;
   userName?: string | null;
   language?: string;
@@ -36,6 +39,7 @@ export default function CopilotMessages({
   isLoading,
   messagesEndRef,
   onSendMessage,
+  onNavigateUrl,
   userAvatarUrl,
   userName,
   language = 'es',
@@ -239,6 +243,19 @@ export default function CopilotMessages({
                     userName={userName}
                     chatContext={buildChatSnapshot(index)}
                   />
+                )}
+
+                {isAI && msg.visualLists && msg.visualLists.length > 0 && (
+                  <div className="flex flex-col gap-2 w-full">
+                    {msg.visualLists.map((vList, vIdx) => (
+                      <CopilotVisualListCard
+                        key={`${index}-vlist-${vIdx}`}
+                        list={vList}
+                        onNavigateUrl={onNavigateUrl}
+                        onSendMessage={onSendMessage}
+                      />
+                    ))}
+                  </div>
                 )}
 
                 {isAI && index === 0 && messages.length === 1 && (

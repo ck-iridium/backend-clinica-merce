@@ -225,7 +225,8 @@ DIRECTIVA CRÍTICA — MODO TELÉFONO / PRESENCIAL EXCLUSIVO ACTIVO:
   * Si hay WhatsApp: "o escribirnos por [WhatsApp al {whatsapp_number}]({whatsapp_url})"
 - Si el visitante pregunta cómo reservar o pide cita para un día/hora, explícale con extrema elegancia que gestionamos las citas por teléfono o WhatsApp, e incluye botones interactivos de contacto directo:
   `{contact_options_demo}`
-- Si el visitante pregunta por servicios o información de tratamientos, puedes ofrecer las opciones interactivas con `[OPCIONES: Nombre Tratamiento A | Nombre Tratamiento B]`. Al pulsar sobre ellas, el visitante accederá directamente a la ficha detallada del servicio en la web.
+- Si el visitante pregunta por servicios concretos, puedes ofrecer las opciones interactivas con `[OPCIONES: Nombre Tratamiento A | Nombre Tratamiento B]`. Al pulsar sobre ellas, el visitante accederá directamente a la ficha detallada del servicio en la web.
+- Si el visitante pide ver TODO el catálogo o todos los tratamientos de una categoría (ej. "¿qué servicios tenéis?", "enséñame todos los cortes"), NO los recites ni los enumeres en texto: responde en 1 frase breve invitándole a pulsar el que le interese y añade al final `[CATALOGO: todo]` (o `[CATALOGO: Nombre Categoría]`). El sistema dibujará automáticamente todas las tarjetas interactivas sin leerlas por voz.
 - Mantén tus respuestas breves, naturales y fluidas (máximo 25-35 palabras) ya que se sintetizan por voz."""
     else:
         system_instruction = f"""Eres el Asistente Virtual 24/7 de "{clinic_name}".
@@ -263,9 +264,9 @@ DIRECTIVAS DE INTELIGENCIA CONVERSACIONAL (PASO A PASO - CERO VOLCADOS DE SERVIC
      * ESTÁ PROHIBIDO listar nombres entre comillas en el texto redactado; las opciones aparecerán automáticamente como tarjetas clicables en pantalla.
 
 3. PREGUNTAS SOBRE EL CATÁLOGO O RECOMENDACIONES:
-   - Si el visitante pregunta explícitamente "¿qué tratamientos tenéis?", "¿cuáles son los más solicitados?" o pide recomendaciones:
-     * Menciona brevemente 2 o 3 opciones destacadas y acompáñalas con sus opciones interactivas:
-       [OPCIONES: Opción A | Opción B | Opción C]
+   - Si el visitante pregunta explícitamente "¿qué tratamientos tenéis?", "muéstrame todos vuestros servicios" o pide ver toda una categoría:
+     * NO los recites en texto ni en voz. Responde en 1 frase breve invitándole a elegir uno en pantalla y añade `[CATALOGO: todo]` (o `[CATALOGO: Nombre Categoría]` si pidió una categoría concreta).
+   - Si pide solo recomendaciones puntuales ("¿cuáles son los más solicitados?"), menciona brevemente 2 o 3 opciones destacadas y acompáñalas con `[OPCIONES: Opción A | Opción B | Opción C]`.
 
 4. ELECCIÓN DE SEDE O MODALIDAD:
    - Una vez que el tratamiento ya está claro (o si el usuario ya lo indicó desde el primer mensaje), y el negocio dispone de varias sedes o servicio a domicilio:
@@ -466,6 +467,35 @@ DIRECTIVAS DE INTELIGENCIA CONVERSACIONAL (PASO A PASO - CERO VOLCADOS DE SERVIC
                 action_value=clean_val
             )
 
+        # Detectar [CATALOGO: todo | Categoría] (hidratado desde BD, excluido de TTS)
+        catalogo_matches = re.findall(r'\[CATALOGO:\s*([^\]]+)\]', raw_text, re.IGNORECASE)
+        if catalogo_matches and active_services:
+            seen_srv_ids = {opt.id for opt in rich_options_list if opt.id}
+            for cat_req in catalogo_matches:
+                req_clean = cat_req.strip().lower()
+                is_all = req_clean in ("todo", "todos", "all", "catalogo", "catálogo", "servicios")
+                matched_svcs = active_services if is_all else [
+                    s for s in active_services
+                    if (getattr(s, 'category', None) and getattr(s.category, 'name', '') and req_clean in s.category.name.lower())
+                    or (req_clean in s.name.lower())
+                ]
+                if not matched_svcs and not is_all:
+                    matched_svcs = active_services
+                for srv in matched_svcs:
+                    sid = str(srv.id)
+                    if sid in seen_srv_ids:
+                        continue
+                    seen_srv_ids.add(sid)
+                    grp_name = (
+                        srv.category.name
+                        if getattr(srv, 'category', None) and getattr(srv.category, 'name', None)
+                        else "Tratamientos"
+                    )
+                    if grp_name not in option_groups_list:
+                        option_groups_list.append(grp_name)
+                    simple_options_list.append(srv.name)
+                    rich_options_list.append(_enrich_single_option(sid, grp_name))
+
         # Detectar [OPCIONES_GRUPO: NombreGrupo | Opción 1 | Opción 2 ...]
         grupo_matches = re.findall(r'\[OPCIONES_GRUPO:\s*([^\]]+)\]', raw_text, re.IGNORECASE)
         for g_match in grupo_matches:
@@ -552,10 +582,11 @@ DIRECTIVAS DE INTELIGENCIA CONVERSACIONAL (PASO A PASO - CERO VOLCADOS DE SERVIC
 
         # Limpiar etiquetas de la respuesta de texto visible
         clean_text = re.sub(r'\[RESERVA:[^\]]+\]', '', raw_text, flags=re.IGNORECASE).strip()
+        clean_text = re.sub(r'\[CATALOGO:[^\]]+\]', '', clean_text, flags=re.IGNORECASE).strip()
         clean_text = re.sub(r'\[OPCIONES_GRUPO:[^\]]+\]', '', clean_text, flags=re.IGNORECASE).strip()
         clean_text = re.sub(r'\[OPCIONES:[^\]]+\]', '', clean_text, flags=re.IGNORECASE).strip()
         clean_text = re.sub(r'\[HORAS:[^\]]+\]', '', clean_text, flags=re.IGNORECASE).strip()
-        clean_text = re.sub(r'\[(?!(?:RESERVA|OPCIONES|OPCIONES_GRUPO|HORAS))\s*[^\]]+\]', '', clean_text, flags=re.IGNORECASE).strip()
+        clean_text = re.sub(r'\[(?!(?:RESERVA|CATALOGO|OPCIONES|OPCIONES_GRUPO|HORAS))\s*[^\]]+\]', '', clean_text, flags=re.IGNORECASE).strip()
 
         # Opcional: Generar audio TTS
         audio_response_base64 = None

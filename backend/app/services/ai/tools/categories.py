@@ -6,11 +6,13 @@ from typing import Optional
 from .... import models, schemas
 from ....database import SessionLocal, current_tenant_var
 from .services import (
+    build_service_visual_items,
     filter_services_by_scope,
     is_public_web_service,
     resolve_channel_scope,
     service_channel_label,
 )
+from ..visual_lists import append_visual_list
 
 logger = logging.getLogger("ai_agent_tools_categories")
 
@@ -65,10 +67,13 @@ def create_new_category(
         db.close()
 
 
-def list_all_categories() -> str:
+def list_all_categories(mostrar_en_chat: bool = False) -> str:
     """
     Obtiene la lista completa de todas las categorías activas registradas en el negocio,
     indicando cuántos servicios visibles en la Web Pública/Portada tiene cada una frente a los internos Solo TPV o Productos.
+
+    Args:
+        mostrar_en_chat: Si es True, adjunta las categorías como tarjeta visual interactiva en el chat (sin leerlas por voz).
     """
     db = SessionLocal()
     try:
@@ -90,6 +95,7 @@ def list_all_categories() -> str:
         ).all()
 
         result = ["Categorías activas (las categorías sin servicios visibles en web NO aparecen en la web pública/portada):"]
+        visual_items = []
         for c in categories:
             cat_svcs = [s for s in active_services if s.category_id == c.id]
             web_count = sum(1 for s in cat_svcs if is_public_web_service(s))
@@ -100,6 +106,26 @@ def list_all_categories() -> str:
             result.append(
                 f"- {c.name} (slug: '{c.slug}', {web_status}: {web_count} en web, {pos_only_count} Solo TPV, {prod_count} productos){desc}"
             )
+            if mostrar_en_chat:
+                sub = f"{web_count} en web · {pos_only_count} Solo TPV"
+                if prod_count > 0:
+                    sub += f" · {prod_count} prod."
+                visual_items.append({
+                    "id": str(c.id),
+                    "title": c.name,
+                    "subtitle": sub,
+                    "badge": "Visible Web" if web_count > 0 else "Oculta Web",
+                    "action_url": "/dashboard/services",
+                    "action_prompt": f"Muéstrame los servicios de la categoría '{c.name}'",
+                })
+
+        if mostrar_en_chat and visual_items:
+            append_visual_list(
+                title="Categorías activas",
+                summary=f"{len(visual_items)} categoría(s)",
+                kind="categories",
+                items=visual_items,
+            )
 
         return "\n".join(result)
     except Exception as e:
@@ -109,7 +135,7 @@ def list_all_categories() -> str:
         db.close()
 
 
-def list_services_in_category(category_slug: str, canal: str = "all") -> str:
+def list_services_in_category(category_slug: str, canal: str = "all", mostrar_en_chat: bool = False) -> str:
     """
     Lista los servicios o tratamientos que pertenecen a una categoría específica utilizando su slug o nombre aproximado,
     separando los visibles en la web pública de los internos Solo TPV o productos.
@@ -117,6 +143,7 @@ def list_services_in_category(category_slug: str, canal: str = "all") -> str:
     Args:
         category_slug: El slug o nombre de la categoría a consultar (ej. 'medicina-estetica', 'faciales', 'secados').
         canal: Filtro opcional ('all', 'web', 'web_only', 'pos_only', 'products').
+        mostrar_en_chat: Si es True, adjunta el listado en una tarjeta visual interactiva en el chat (sin leerlo por voz).
     """
     db = SessionLocal()
     try:
@@ -162,6 +189,14 @@ def list_services_in_category(category_slug: str, canal: str = "all") -> str:
         if not filtered:
             result.append(f"(No hay ítems en el canal '{scope}' dentro de esta categoría)")
             return "\n".join(result)
+
+        if mostrar_en_chat:
+            append_visual_list(
+                title=f"Categoría: {category.name}",
+                summary=f"{len(filtered)} servicio(s)",
+                kind="services",
+                items=build_service_visual_items(filtered, {category.id: category.name}),
+            )
 
         for s in filtered:
             result.append(

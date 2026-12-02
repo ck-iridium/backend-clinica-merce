@@ -14,7 +14,6 @@ let persistentAudio: HTMLAudioElement | null = null;
 let persistentAudioContext: AudioContext | null = null;
 let persistentAnalyser: AnalyserNode | null = null;
 let activeSource: AudioBufferSourceNode | null = null;
-let activeUtterance: SpeechSynthesisUtterance | null = null;
 let activeFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 let activePlaybackId = 0;
 let lastGlobalSpoken: { text: string; at: number } = { text: '', at: 0 };
@@ -106,7 +105,7 @@ function playFuturisticChime(type: 'start' | 'end') {
   }
 }
 
-export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCopilotSpeechOptions) {
+export function useCopilotSpeech({ isMuted }: UseCopilotSpeechOptions) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const lastSpokenRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
 
@@ -118,21 +117,11 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
       clearTimeout(activeFallbackTimer);
       activeFallbackTimer = null;
     }
-    if (typeof window !== 'undefined' && window.speechSynthesis) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch (e) {}
-    }
-    if (activeUtterance) {
-      activeUtterance.onend = null;
-      activeUtterance.onerror = null;
-      activeUtterance = null;
-    }
     if (activeSource) {
       try {
         activeSource.onended = null;
         activeSource.stop();
-      } catch (e) {}
+      } catch {}
       activeSource = null;
     }
     const audio = getPersistentAudio();
@@ -145,7 +134,7 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
         if (audio.src !== SILENT_WAV_DATA_URI) {
           audio.src = SILENT_WAV_DATA_URI;
         }
-      } catch (e) {}
+      } catch {}
     }
   }, []);
 
@@ -158,11 +147,6 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
   const unlockAudioContext = useCallback(() => {
     if (isMuted || typeof window === 'undefined') return;
     try {
-      if (window.speechSynthesis && !window.speechSynthesis.speaking) {
-        const silentUtterance = new SpeechSynthesisUtterance('');
-        silentUtterance.volume = 0;
-        window.speechSynthesis.speak(silentUtterance);
-      }
       const ctx = getPersistentAudioContext();
       if (ctx && ctx.state === 'suspended') {
         ctx.resume().catch(() => {});
@@ -182,104 +166,20 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
     }
   }, [isMuted]);
 
-  const fallbackSpeak = useCallback((text: string, playbackId: number, onEndCallback?: () => void) => {
-    if (playbackId !== activePlaybackId) return;
-    if (isMuted || typeof window === 'undefined' || !window.speechSynthesis) {
-      setIsSpeaking(false);
-      if (onEndCallback) onEndCallback();
-      return;
-    }
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      activeUtterance = utterance;
-
-      const voices = window.speechSynthesis.getVoices();
-      const langPrefix = audioLanguage.split('-')[0].toLowerCase();
-      const langVoices = voices.filter((v) => v.lang.toLowerCase().startsWith(langPrefix));
-
-      let selectedVoice: SpeechSynthesisVoice | null = null;
-      if (langVoices.length > 0) {
-        // Priorizar acento español de España (es-ES) cuando el idioma sea español
-        const preferredPool =
-          langPrefix === 'es'
-            ? langVoices.filter((v) => v.lang.toLowerCase() === 'es-es')
-            : [];
-        const pool = preferredPool.length > 0 ? preferredPool : langVoices;
-
-        selectedVoice = pool.find((v) => {
-          const name = v.name.toLowerCase();
-          if (voiceGender === 'male') {
-            return name.includes('male') || name.includes('david') || name.includes('george') ||
-              name.includes('paul') || name.includes('daniel') || name.includes('pablo');
-          } else {
-            return name.includes('female') || name.includes('helena') || name.includes('laura') ||
-              name.includes('hortense') || name.includes('samantha') || name.includes('google') ||
-              name.includes('natural');
-          }
-        }) ?? pool[0];
-      }
-
-      if (selectedVoice) {
-        utterance.voice = selectedVoice;
-        utterance.lang = selectedVoice.lang;
-      } else {
-        utterance.lang = audioLanguage;
-      }
-
-      utterance.rate = 0.98;
-      utterance.pitch = voiceGender === 'male' ? 0.90 : 1.08;
-
-      let called = false;
-      const triggerCallback = () => {
-        if (called || playbackId !== activePlaybackId) return;
-        called = true;
-        if (activeFallbackTimer) {
-          clearTimeout(activeFallbackTimer);
-          activeFallbackTimer = null;
-        }
-        setIsSpeaking(false);
-        if (activeUtterance === utterance) {
-          activeUtterance = null;
-        }
-        if (onEndCallback) onEndCallback();
-      };
-
-      utterance.onend = triggerCallback;
-      utterance.onerror = triggerCallback;
-      utterance.onboundary = (e) => {
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(
-            new CustomEvent('copilot-voice-vibration', {
-              detail: { charIndex: e.charIndex, name: e.name },
-            })
-          );
-        }
-      };
-
-      const wordCount = text.split(/\s+/).length;
-      const backupDelay = Math.max(4000, wordCount * 450 + 2500);
-      if (activeFallbackTimer) clearTimeout(activeFallbackTimer);
-      activeFallbackTimer = setTimeout(triggerCallback, backupDelay);
-
-      setIsSpeaking(true);
-      window.speechSynthesis.speak(utterance);
-    } catch (e) {
-      console.warn('Speech synthesis fail:', e);
-      setIsSpeaking(false);
-      if (onEndCallback) onEndCallback();
-    }
-  }, [isMuted, voiceGender, audioLanguage]);
-
   const speakText = useCallback((text: string, audioBase64?: string | null, onEndCallback?: () => void) => {
-    if (isMuted || typeof window === 'undefined') {
+    // Solo reproducir audio real generado por Gemini TTS; nunca usar voz sintética del navegador
+    if (isMuted || typeof window === 'undefined' || !audioBase64) {
       setIsSpeaking(false);
       if (onEndCallback) onEndCallback();
       return;
     }
 
     const cleanText = (text || '').trim();
-    if (!cleanText) return;
+    if (!cleanText) {
+      setIsSpeaking(false);
+      if (onEndCallback) onEndCallback();
+      return;
+    }
 
     // Anti-duplicado global y por instancia: ignorar llamadas idénticas en menos de 3.5s
     const now = Date.now();
@@ -304,137 +204,134 @@ export function useCopilotSpeech({ isMuted, voiceGender, audioLanguage }: UseCop
       if (onEndCallback) onEndCallback();
     };
 
-    if (audioBase64) {
-      let fallbackTriggered = false;
-      const triggerFallbackOnce = () => {
-        if (fallbackTriggered || currentId !== activePlaybackId) return;
-        fallbackTriggered = true;
-        fallbackSpeak(cleanText, currentId, wrappedEnd);
-      };
+    const failSilently = () => {
+      if (currentId !== activePlaybackId) return;
+      setIsSpeaking(false);
+      if (onEndCallback) onEndCallback();
+    };
 
-      let htmlPlayStarted = false;
-      const playViaHTMLAudio = () => {
-        if (htmlPlayStarted || currentId !== activePlaybackId) return;
-        htmlPlayStarted = true;
-        try {
-          const audio = getPersistentAudio();
-          if (audio) {
-            const mime = audioBase64.startsWith('UklGR') ? 'audio/wav' : 'audio/mp3';
-            audio.onended = () => {
-              audio.onended = null;
-              audio.onerror = null;
-              if (audio.src !== SILENT_WAV_DATA_URI) {
-                audio.src = SILENT_WAV_DATA_URI;
-              }
-              if (currentId !== activePlaybackId) return;
-              setIsSpeaking(false);
-              wrappedEnd();
-            };
-            audio.onerror = () => {
-              audio.onended = null;
-              audio.onerror = null;
-              if (currentId !== activePlaybackId) return;
-              triggerFallbackOnce();
-            };
-            audio.src = `data:${mime};base64,${audioBase64}`;
-            audio.play().catch(() => {
-              if (currentId !== activePlaybackId) return;
-              triggerFallbackOnce();
-            });
-          } else {
-            triggerFallbackOnce();
-          }
-        } catch {
-          triggerFallbackOnce();
-        }
-      };
-
+    let htmlPlayStarted = false;
+    const playViaHTMLAudio = () => {
+      if (htmlPlayStarted || currentId !== activePlaybackId) return;
+      htmlPlayStarted = true;
       try {
-        const ctx = getPersistentAudioContext();
-        if (ctx) {
-          const arrayBuffer = base64ToArrayBuffer(audioBase64);
-
-          const playBuffer = (buffer: AudioBuffer) => {
-            if (currentId !== activePlaybackId) return;
-            const source = ctx.createBufferSource();
-            source.buffer = buffer;
-            const analyser = getPersistentAnalyser(ctx);
-            if (analyser) {
-              try {
-                source.connect(analyser);
-                analyser.connect(ctx.destination);
-              } catch {
-                source.connect(ctx.destination);
-              }
-            } else {
-              source.connect(ctx.destination);
-            }
-
-            let ended = false;
-            const finishPlayback = () => {
-              if (ended || currentId !== activePlaybackId) return;
-              ended = true;
-              if (activeSource === source) {
-                activeSource = null;
-              }
-              setIsSpeaking(false);
-              wrappedEnd();
-            };
-
-            source.onended = finishPlayback;
-            const safetyMs = Math.max(1500, Math.ceil((buffer.duration || 3) * 1000) + 1200);
-            if (activeFallbackTimer) clearTimeout(activeFallbackTimer);
-            activeFallbackTimer = setTimeout(finishPlayback, safetyMs);
-
-            activeSource = source;
-            try {
-              source.start(0);
-            } catch {
-              finishPlayback();
-            }
-          };
-
-          const resumePromise =
-            ctx.state === 'suspended'
-              ? Promise.race([
-                  ctx.resume(),
-                  new Promise((_, reject) =>
-                    setTimeout(() => reject(new Error('AudioContext resume timeout')), 1200)
-                  ),
-                ])
-              : Promise.resolve();
-
-          let decodeHandled = false;
-          resumePromise.then(() => {
-            if (currentId !== activePlaybackId) return;
-            ctx.decodeAudioData(
-              arrayBuffer,
-              (decodedBuffer) => {
-                if (decodeHandled || currentId !== activePlaybackId) return;
-                decodeHandled = true;
-                playBuffer(decodedBuffer);
-              },
-              () => {
-                if (decodeHandled || currentId !== activePlaybackId) return;
-                decodeHandled = true;
-                playViaHTMLAudio();
-              }
-            );
-          }).catch(() => {
-            if (decodeHandled || currentId !== activePlaybackId) return;
-            decodeHandled = true;
-            playViaHTMLAudio();
-          });
+        const audio = getPersistentAudio();
+        if (!audio) {
+          failSilently();
           return;
         }
+        const mime = audioBase64.startsWith('UklGR') ? 'audio/wav' : 'audio/mp3';
+        audio.onended = () => {
+          audio.onended = null;
+          audio.onerror = null;
+          if (audio.src !== SILENT_WAV_DATA_URI) {
+            audio.src = SILENT_WAV_DATA_URI;
+          }
+          if (currentId !== activePlaybackId) return;
+          setIsSpeaking(false);
+          wrappedEnd();
+        };
+        audio.onerror = () => {
+          audio.onended = null;
+          audio.onerror = null;
+          failSilently();
+        };
+        audio.src = `data:${mime};base64,${audioBase64}`;
+        audio.play().catch(failSilently);
       } catch {
-        playViaHTMLAudio();
+        failSilently();
+      }
+    };
+
+    try {
+      const ctx = getPersistentAudioContext();
+      if (ctx) {
+        const arrayBuffer = base64ToArrayBuffer(audioBase64);
+
+        const playBuffer = (buffer: AudioBuffer) => {
+          if (currentId !== activePlaybackId) return;
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          const analyser = getPersistentAnalyser(ctx);
+          if (analyser) {
+            try {
+              source.connect(analyser);
+              analyser.connect(ctx.destination);
+            } catch {
+              source.connect(ctx.destination);
+            }
+          } else {
+            source.connect(ctx.destination);
+          }
+
+          let ended = false;
+          const finishPlayback = () => {
+            if (ended || currentId !== activePlaybackId) return;
+            ended = true;
+            if (activeFallbackTimer) {
+              clearTimeout(activeFallbackTimer);
+              activeFallbackTimer = null;
+            }
+            if (activeSource === source) {
+              activeSource = null;
+            }
+            setIsSpeaking(false);
+            wrappedEnd();
+          };
+
+          source.onended = finishPlayback;
+          const safetyMs = Math.max(1500, Math.ceil((buffer.duration || 3) * 1000) + 1200);
+          if (activeFallbackTimer) clearTimeout(activeFallbackTimer);
+          activeFallbackTimer = setTimeout(finishPlayback, safetyMs);
+
+          activeSource = source;
+          try {
+            source.start(0);
+          } catch {
+            finishPlayback();
+          }
+        };
+
+        const resumePromise =
+          ctx.state === 'suspended'
+            ? Promise.race([
+                ctx.resume(),
+                new Promise((_, reject) =>
+                  setTimeout(() => reject(new Error('AudioContext resume timeout')), 1200)
+                ),
+              ])
+            : Promise.resolve();
+
+        let decodeHandled = false;
+        resumePromise.then(() => {
+          if (currentId !== activePlaybackId) return;
+          ctx.decodeAudioData(
+            arrayBuffer,
+            (decodedBuffer) => {
+              if (decodeHandled || currentId !== activePlaybackId) return;
+              decodeHandled = true;
+              playBuffer(decodedBuffer);
+            },
+            () => {
+              if (decodeHandled || currentId !== activePlaybackId) return;
+              decodeHandled = true;
+              playViaHTMLAudio();
+            }
+          );
+        }).catch(() => {
+          if (decodeHandled || currentId !== activePlaybackId) return;
+          decodeHandled = true;
+          playViaHTMLAudio();
+        });
         return;
       }
+    } catch {
+      playViaHTMLAudio();
+      return;
     }
 
-    fallbackSpeak(cleanText, currentId, wrappedEnd);
-  }, [isMuted, fallbackSpeak, stopSpeaking]);
+    playViaHTMLAudio();
+  }, [isMuted, stopSpeaking]);
 
   return { speakText, stopSpeaking, unlockAudioContext, isSpeaking };
 }

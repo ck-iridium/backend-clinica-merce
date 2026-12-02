@@ -4,10 +4,12 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { AttachedFile } from './useCopilotFiles';
+import { CopilotVisualList } from './CopilotVisualListCard';
 
 export interface Message {
   role: 'user' | 'model';
   content: string;
+  visualLists?: CopilotVisualList[];
 }
 
 function getCookie(name: string): string | null {
@@ -152,6 +154,7 @@ export function useCopilotChat({
                   : (m.content && typeof m.content === 'object'
                       ? JSON.stringify(m.content)
                       : String(m.content || '')),
+              visualLists: Array.isArray(m.visualLists) ? m.visualLists : undefined,
             }))
             .filter((m) => Boolean(m.content && m.content.trim() && m.content !== '[object Object]'));
 
@@ -403,7 +406,15 @@ export function useCopilotChat({
         responseText = responseText.replace(/\[NAVIGATE:\s*[^\]]+\]/gi, '').trim();
       }
 
-      setMessages((prev) => [...prev, { role: 'model', content: responseText }]);
+      const visualLists: CopilotVisualList[] | undefined =
+        Array.isArray(data?.visual_lists) && data.visual_lists.length > 0
+          ? data.visual_lists
+          : undefined;
+
+      setMessages((prev) => [
+        ...prev,
+        { role: 'model', content: responseText, visualLists },
+      ]);
 
       const shouldRefresh = data.updated_fields?.length > 0;
       const speechOnlyText =

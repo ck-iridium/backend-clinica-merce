@@ -37,12 +37,28 @@ class AIChatRequest(BaseModel):
     language: Optional[str] = "es"
     mode: Optional[str] = "ops"  # "ops" (Co-Piloto Operativo) | "webmaster" (Estudio de Diseño Web)
 
+class AIChatListItem(BaseModel):
+    id: Optional[str] = None
+    title: str
+    subtitle: Optional[str] = None
+    badge: Optional[str] = None
+    secondary_badge: Optional[str] = None
+    action_url: Optional[str] = None
+    action_prompt: Optional[str] = None
+
+class AIChatVisualList(BaseModel):
+    title: str
+    summary: Optional[str] = None
+    kind: Optional[str] = "services"  # "services" | "categories" | "appointments"
+    items: List[AIChatListItem] = []
+
 class AIChatResponse(BaseModel):
     response: str
     updated_fields: Optional[List[str]] = None
     redirect_url: Optional[str] = None
     audio_response_base64: Optional[str] = None
     trial_remaining: Optional[int] = None
+    visual_lists: Optional[List[AIChatVisualList]] = None
 
 class ConciergeOptionItem(BaseModel):
     id: Optional[str] = None

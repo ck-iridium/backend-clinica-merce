@@ -9,6 +9,11 @@ from .. import schemas, database, models
 from ..database import current_tenant_var, get_db
 from ..limits import get_tenant_ai_key
 from ..services import ai as ai_agent_service
+from ..services.ai.visual_lists import (
+    get_pending_visual_lists,
+    pending_visual_lists_var,
+    reset_pending_visual_lists,
+)
 
 logger = logging.getLogger("ai_agent")
 
@@ -199,7 +204,12 @@ def ai_webmaster_chat(request: schemas.AIChatRequest, db: Session = Depends(get_
                 logger.warning(f"No se pudo cargar la imagen para procesamiento multimodal en Gemini: {e_img}")
                 message_payload = request.message
 
-        response_brain = chat.send_message(message_payload)
+        vl_token = reset_pending_visual_lists()
+        try:
+            response_brain = chat.send_message(message_payload)
+            visual_lists_data = get_pending_visual_lists()
+        finally:
+            pending_visual_lists_var.reset(vl_token)
         
         # Extracción segura de texto para evitar fallo 'response.text requires a valid Part'
         brain_text = ""
@@ -391,7 +401,8 @@ def ai_webmaster_chat(request: schemas.AIChatRequest, db: Session = Depends(get_
             updated_fields=updated_fields if updated_fields else None,
             redirect_url=redirect_url,
             audio_response_base64=audio_response_base64,
-            trial_remaining=trial_remaining
+            trial_remaining=trial_remaining,
+            visual_lists=visual_lists_data if visual_lists_data else None,
         )
 
     except Exception as e:
