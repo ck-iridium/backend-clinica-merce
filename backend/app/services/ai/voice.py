@@ -68,21 +68,20 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
         else:
             # Por defecto: Español de España (Castellano de Madrid)
             audio_profile = (
-                f"A highly professional, elegant, elite, and energetic native speaker from Madrid, Spain. "
-                f"Uses an authentic Peninsular Spanish accent with absolute naturalness, clarity, and sophistication. "
+                f"A native speaker born and raised in Madrid, Spain (European Castilian Spanish, es-ES). "
+                f"Never uses Latin American Spanish or seseo. Pronounces 'z' and soft 'c' with clear Castilian theta (/θ/). "
                 f"The voice gender is {gender_str}."
             )
             directors_note = (
-                f"Deliver this script with a crisp, clear, and energetic Peninsular Castilian accent (no seseo, clear distinction, genuine Madrid cadence). "
-                f"Speak very dynamically at a fast, fluent, active, and agile pace. Keep the delivery concise, lively, and highly convincing, avoiding any slow speech, artificial pauses, or sluggishness. "
-                f"Execute all formatting brackets like [fast] or [with enthusiasm] with vocal energy."
+                f"Speak strictly in European Castilian Spanish from Spain (Madrid/Valencia cadence, es-ES), NEVER Latin American Spanish. "
+                f"Use crisp Castilian distinction (/θ/ for 'c'/'z'), lively and natural conversational pace without artificial pauses."
             )
 
         prompt_voice = (
             f"[Audio Profile]\n"
             f"{audio_profile}\n\n"
             f"[Scene]\n"
-            f"A premium, fast-paced, high-end medical-aesthetic clinic. The atmosphere is warm, positive, dynamic, and prestigious.\n\n"
+            f"A modern, warm, welcoming business reception desk.\n\n"
             f"[Director's Note]\n"
             f"{directors_note}\n\n"
             f"[Transcript]\n"
