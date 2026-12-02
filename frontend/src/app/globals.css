@@ -304,6 +304,45 @@
   animation: infinity-beam 1.4s linear infinite;
 }
 
+/* ─── Botón CTA con haz de luz perimetral (.btn-border-beam) ─── */
+@property --border-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes border-beam-spin {
+  to {
+    --border-angle: 360deg;
+  }
+}
+
+.btn-border-beam {
+  --beam-color: hsl(var(--primary, 25 100% 50%));
+  --bg-btn: hsl(var(--primary, 25 100% 50%));
+  border: 1.5px solid transparent;
+  background-image:
+    linear-gradient(var(--bg-btn), var(--bg-btn)),
+    conic-gradient(
+      from var(--border-angle),
+      rgba(255, 255, 255, 0.14) 0deg,
+      rgba(255, 255, 255, 0.14) 245deg,
+      color-mix(in srgb, var(--beam-color) 40%, white 60%) 295deg,
+      #ffffff 325deg,
+      var(--beam-color) 345deg,
+      rgba(255, 255, 255, 0.14) 360deg
+    );
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  animation: border-beam-spin 3.2s linear infinite;
+  transition: box-shadow 0.3s ease, transform 0.25s ease, filter 0.25s ease;
+}
+
+.btn-border-beam:hover {
+  animation-duration: 1.8s;
+  box-shadow: 0 0 22px -4px color-mix(in srgb, var(--beam-color) 65%, transparent);
+}
+
 .animate-infinity-float {
   animation: infinity-float 3s ease-in-out infinite;
 }
