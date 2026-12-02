@@ -404,10 +404,10 @@ export default function Footer({ initialSettings }: FooterProps = {}) {
                 href={`https://www.probookia.com?utm_source=tenant_footer&utm_medium=referral&utm_campaign=${encodeURIComponent(tenantSlug || 'tenant')}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[10px] font-bold uppercase tracking-[0.2em] text-stone-500 hover:text-white transition-colors"
+                className="text-[11px] font-medium tracking-normal text-stone-400 hover:text-white transition-colors"
               >
                 {translateStatic('footer.created_with', 'Creado con')}{' '}
-                <span className="text-stone-300 hover:text-primary transition-colors">ProBookia</span>
+                <span className="font-semibold text-stone-200 hover:text-primary transition-colors">ProBookia</span>
               </a>
             )}
           </div>

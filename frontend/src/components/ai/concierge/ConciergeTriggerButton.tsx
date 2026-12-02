@@ -20,8 +20,8 @@ export default function ConciergeTriggerButton({
       onClick={onOpen}
       className={
         isThemeDark
-          ? 'h-16 w-16 max-sm:h-14 max-sm:w-14 rounded-full bg-stone-950 p-1 text-white shadow-[0_10px_35px_rgba(0,0,0,0.7)] hover:shadow-[0_0_30px_rgba(255,106,0,0.4)] transition-all duration-300 hover:scale-105 active:scale-95 flex items-center justify-center relative border border-stone-800 ring-1 ring-white/10 hover:ring-orange-500/50 group select-none'
-          : 'h-16 w-16 max-sm:h-14 max-sm:w-14 rounded-full bg-white/95 p-1 text-stone-900 shadow-[0_10px_35px_rgba(212,175,55,0.25)] hover:shadow-[0_12px_40px_rgba(212,175,55,0.45)] transition-all duration-300 hover:scale-105 active:scale-95 flex items-center justify-center relative border border-stone-200/90 ring-1 ring-[#d4af37]/25 hover:ring-[#d4af37]/60 group select-none backdrop-blur-md'
+          ? 'h-14 w-14 max-sm:h-13 max-sm:w-13 rounded-full p-0 bg-transparent text-white shadow-[0_10px_30px_rgba(0,0,0,0.55)] hover:shadow-[0_0_28px_rgba(255,106,0,0.45)] transition-all duration-300 hover:scale-105 active:scale-95 flex items-center justify-center relative group select-none'
+          : 'h-14 w-14 max-sm:h-13 max-sm:w-13 rounded-full p-0 bg-transparent text-stone-900 shadow-[0_10px_30px_rgba(29,43,88,0.18)] hover:shadow-[0_12px_36px_rgba(255,107,0,0.28)] transition-all duration-300 hover:scale-105 active:scale-95 flex items-center justify-center relative group select-none'
       }
       title="Asistente Virtual 24/7"
       aria-label="Abrir Asistente Virtual 24/7"
