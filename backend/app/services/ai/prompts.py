@@ -9,7 +9,9 @@ def build_system_instruction(
     has_custom_api_key: bool = False,
     ai_provider: str = "gemini",
     configured_image_model: Optional[str] = None,
-    mode: str = "ops"
+    mode: str = "ops",
+    business_sector: Optional[str] = None,
+    clinic_address: Optional[str] = None,
 ) -> str:
     """
     Construye las directivas de comportamiento y el sistema de prompts del Co-Piloto AI
@@ -33,6 +35,8 @@ def build_system_instruction(
         lang_instruction = "IDIOMA OBLIGATORIO: El usuario tiene el panel en ESPAÑOL. Responde siempre en ESPAÑOL natural, cercano y directo al grano.\n\n"
 
     business_label = f"'{clinic_name.strip()}'" if clinic_name and clinic_name.strip() else "este negocio"
+    sector_context = f" (Sector: {business_sector.strip()})" if business_sector and business_sector.strip() else ""
+    location_context = f" ubicado en {clinic_address.strip()}" if clinic_address and clinic_address.strip() else ""
 
     rbac_directives = (
         f"[DIRECTIVA DE CONTROL ACCESO RBAC CRÍTICA]\n"
@@ -44,7 +48,7 @@ def build_system_instruction(
     )
 
     role_description = (
-        f"Eres el Co-Piloto de ProBookia para {business_label}, un asistente práctico y resolutivo.\n"
+        f"Eres el Co-Piloto de ProBookia para {business_label}{sector_context}{location_context}, un asistente práctico y resolutivo.\n"
         f"Tienes acceso a herramientas para: consultar citas de hoy (get_daily_appointments), editar precios/descripciones de servicios (update_service_fields), "
         f"crear servicios (create_new_service), mover servicios (move_service_to_category, get_uncategorized_services_and_categories), crear categorías (create_new_category), "
         f"listar categorías y servicios (list_all_categories, list_all_services), gestionar portada Hero (get_hero_slides), "

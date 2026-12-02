@@ -35,7 +35,7 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
         }
         
         model_voice = genai.GenerativeModel(
-            model_name="gemini-3.8-flash-lite-tts",
+            model_name="gemini-3.8-flash-tts",
             generation_config=generation_config
         )
 
@@ -98,6 +98,17 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
             except FuturesTimeoutError:
                 logger.warning("Gemini TTS excedió el timeout de 10s; se usará síntesis del navegador.")
                 return None
+            except Exception as model_err:
+                logger.warning(f"gemini-3.8-flash-tts falló ({model_err}), reintentando con fallback...")
+                fallback_model = genai.GenerativeModel(
+                    model_name="gemini-2.5-flash-preview-tts",
+                    generation_config=generation_config
+                )
+                future_fb = executor.submit(fallback_model.generate_content, prompt_voice)
+                try:
+                    response_voice = future_fb.result(timeout=10)
+                except Exception:
+                    return None
 
         for candidate in response_voice.candidates:
             content = getattr(candidate, 'content', None)
@@ -109,7 +120,9 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
                     data_bytes = getattr(inline_data, 'data', None)
                     if mime_type and data_bytes and mime_type.startswith("audio/"):
                         audio_bytes = data_bytes
-                        if "rate=24000" in mime_type or "l16" in mime_type or len(audio_bytes) > 1000:
+                        mime_lower = mime_type.lower()
+                        is_raw_pcm = ("l16" in mime_lower or "pcm" in mime_lower) and not audio_bytes.startswith(b"RIFF")
+                        if is_raw_pcm:
                             # WAV header (44 bytes) for 24000Hz, 16-bit, Mono PCM
                             channels = 1
                             bit_depth = 16

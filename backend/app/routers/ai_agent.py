@@ -95,7 +95,9 @@ def ai_webmaster_chat(request: schemas.AIChatRequest, db: Session = Depends(get_
         has_custom_api_key=has_custom_api_key,
         ai_provider=ai_provider,
         configured_image_model=image_model,
-        mode=mode
+        mode=mode,
+        business_sector=settings.business_sector if settings else None,
+        clinic_address=settings.clinic_address if settings else None,
     )
 
     if actions_remaining is not None and actions_remaining <= 0:
