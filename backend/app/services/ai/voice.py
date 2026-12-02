@@ -8,7 +8,7 @@ logger = logging.getLogger("ai_agent_voice")
 
 def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = "es") -> Optional[str]:
     """
-    Realiza una llamada single-turn a Gemini 3.1 Flash TTS para sintetizar texto
+    Realiza una llamada single-turn a Gemini 3.8 Flash Lite TTS para sintetizar texto
     en un flujo de audio l16 / WAV altamente realista con el acento del idioma seleccionado.
     """
     try:
@@ -35,7 +35,7 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
         }
         
         model_voice = genai.GenerativeModel(
-            model_name="gemini-2.5-flash-preview-tts",
+            model_name="gemini-3.8-flash-lite-tts",
             generation_config=generation_config
         )
 
