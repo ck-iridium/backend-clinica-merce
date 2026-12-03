@@ -592,7 +592,15 @@ DIRECTIVAS DE INTELIGENCIA CONVERSACIONAL (PASO A PASO - CERO VOLCADOS DE SERVIC
         audio_response_base64 = None
         if payload.voice_gender:
             try:
-                voice_clean = re.sub(r'\[.*?\]', '', clean_text).strip()
+                voice_clean = re.sub(
+                    r'\[([^\]]+)\]\((?:https?://[^\s)]+|tel:[^\s)]+|/[^\s)]+)\)',
+                    r'\1',
+                    clean_text,
+                )
+                voice_clean = re.sub(r'https?://\S+', '', voice_clean)
+                voice_clean = re.sub(r'\btel:\s*', '', voice_clean, flags=re.IGNORECASE)
+                voice_clean = re.sub(r'\[.*?\]', '', voice_clean)
+                voice_clean = re.sub(r'\s+', ' ', voice_clean).strip()
                 lang = getattr(payload, 'language', 'es')
                 audio_response_base64 = ai_agent_service.generate_gemini_tts(
                     voice_clean, payload.voice_gender, api_key, lang

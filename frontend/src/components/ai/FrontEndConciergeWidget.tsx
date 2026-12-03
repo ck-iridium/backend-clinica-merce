@@ -132,6 +132,7 @@ export default function FrontEndConciergeWidget() {
               isMuted={isMuted}
               onToggleMute={() => setIsMuted(!isMuted)}
               onClearHistory={handleClearHistory}
+              language={language || 'es'}
               onClose={() => {
                 setIsOpen(false);
                 stopSpeaking();

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Volume2, VolumeX, RotateCcw, X } from 'lucide-react';
+import { Volume2, VolumeX, RotateCcw, X, AudioLines } from 'lucide-react';
 import ChromaticOrb from '../ChromaticOrb';
 
 interface ConciergeHeaderProps {
@@ -13,6 +13,7 @@ interface ConciergeHeaderProps {
   onToggleMute: () => void;
   onClearHistory: () => void;
   onClose: () => void;
+  language?: string;
 }
 
 export default function ConciergeHeader({
@@ -24,6 +25,7 @@ export default function ConciergeHeader({
   onToggleMute,
   onClearHistory,
   onClose,
+  language = 'es',
 }: ConciergeHeaderProps) {
   return (
     <div className="px-5 py-3.5 border-b border-stone-100 dark:border-stone-800/80 bg-stone-50/70 dark:bg-stone-900/60 flex items-center justify-between shrink-0">
@@ -49,10 +51,29 @@ export default function ConciergeHeader({
         <button
           type="button"
           onClick={onToggleVoiceGender}
-          className="px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-stone-200/60 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:text-amber-500 transition-colors"
-          title="Cambiar género de voz"
+          className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all duration-200 flex items-center justify-center gap-1.5 shrink-0 active:scale-95 ${
+            voiceGender === 'male'
+              ? 'border-amber-300/80 bg-amber-50/80 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-700/60'
+              : 'border-stone-200/80 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:border-stone-300 dark:border-stone-700'
+          }`}
+          title={
+            language === 'fr'
+              ? 'Changer de voix (Féminin/Masculin)'
+              : language === 'en'
+              ? 'Change voice (Female/Male)'
+              : 'Cambiar voz (Femenina/Masculina)'
+          }
         >
-          {voiceGender === 'female' ? 'Voz F' : 'Voz M'}
+          <AudioLines
+            size={12}
+            className={voiceGender === 'male' ? 'text-orange-700 dark:text-amber-400' : 'text-[#FF6B00]'}
+            strokeWidth={2}
+          />
+          <span>
+            {voiceGender === 'female'
+              ? (language === 'fr' ? 'Voix Féminine' : language === 'en' ? 'Female Voice' : 'Voz Femenina')
+              : (language === 'fr' ? 'Voix Masculine' : language === 'en' ? 'Male Voice' : 'Voz Masculina')}
+          </span>
         </button>
 
         {/* Mute */}

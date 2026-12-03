@@ -6,19 +6,58 @@ import google.generativeai as genai
 
 logger = logging.getLogger("ai_agent_voice")
 
+
+def _extract_wav_bytes(response_voice) -> Optional[bytes]:
+    """Extrae el primer bloque de audio de la respuesta y añade cabecera WAV si es PCM crudo."""
+    for candidate in getattr(response_voice, "candidates", []) or []:
+        content = getattr(candidate, "content", None)
+        parts = getattr(content, "parts", []) if content else []
+        for part in parts:
+            inline_data = getattr(part, "inline_data", None)
+            if not inline_data:
+                continue
+            mime_type = getattr(inline_data, "mime_type", None)
+            data_bytes = getattr(inline_data, "data", None)
+            if mime_type and data_bytes and mime_type.startswith("audio/"):
+                audio_bytes = data_bytes
+                mime_lower = mime_type.lower()
+                is_raw_pcm = ("l16" in mime_lower or "pcm" in mime_lower) and not audio_bytes.startswith(b"RIFF")
+                if is_raw_pcm:
+                    channels = 1
+                    bit_depth = 16
+                    sample_rate = 24000
+                    header = b"RIFF"
+                    header += struct.pack("<I", 36 + len(audio_bytes))
+                    header += b"WAVEfmt "
+                    header += struct.pack("<I", 16)
+                    header += struct.pack("<H", 1)
+                    header += struct.pack("<H", channels)
+                    header += struct.pack("<I", sample_rate)
+                    header += struct.pack("<I", sample_rate * channels * (bit_depth // 8))
+                    header += struct.pack("<H", channels * (bit_depth // 8))
+                    header += struct.pack("<H", bit_depth)
+                    header += b"data"
+                    header += struct.pack("<I", len(audio_bytes))
+                    audio_bytes = header + audio_bytes
+                return audio_bytes
+    return None
+
+
 def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = "es") -> Optional[str]:
     """
-    Realiza una llamada single-turn a Gemini 3.8 Flash Lite TTS para sintetizar texto
-    en un flujo de audio l16 / WAV altamente realista con el acento del idioma seleccionado.
+    Sintetiza texto limpio en audio WAV usando Gemini 3.8 Flash TTS (single-pass).
+    Envía únicamente el texto limpio para evitar que el modelo repita la locución
+    o confunda etiquetas de dirección con el contenido a pronunciar.
     """
     try:
         import re
-        # Limpiar texto para evitar que se pronuncien etiquetas de instrucción o formato markdown
-        text_clean = re.sub(r'\[.*?\]', '', text)
-        text_clean = re.sub(r'\*+', '', text_clean)
-        text_clean = re.sub(r'_+', '', text_clean)
-        text_clean = re.sub(r'#+', '', text_clean)
-        text_clean = re.sub(r'\s+', ' ', text_clean).strip()
+        from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+
+        text_clean = re.sub(r"\[.*?\]", "", text or "")
+        text_clean = re.sub(r"\*+", "", text_clean)
+        text_clean = re.sub(r"_+", "", text_clean)
+        text_clean = re.sub(r"#+", "", text_clean)
+        text_clean = re.sub(r"\s+", " ", text_clean).strip()
         if not text_clean:
             return None
 
@@ -33,116 +72,58 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
                         "voice_name": voice_name
                     }
                 }
-            }
+            },
         }
-        
+
         model_voice = genai.GenerativeModel(
             model_name="gemini-3.8-flash-tts",
-            generation_config=generation_config
+            generation_config=generation_config,
         )
 
-        # Configuración dinámica de perfiles e instrucciones según el idioma del cliente
-        gender_str = 'male' if voice_gender == 'male' else 'female'
-        lang_lower = str(lang).lower().strip()
+        def _call_model(model_instance) -> Optional[bytes]:
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                future = executor.submit(model_instance.generate_content, text_clean)
+                resp = future.result(timeout=10)
+                return _extract_wav_bytes(resp)
 
-        if "fr" in lang_lower:
-            audio_profile = (
-                f"A highly professional, elegant, elite, and energetic native speaker from Paris, France. "
-                f"Speaks fluent, natural, and highly sophisticated French with perfect Parisian accentuation and rhythm. "
-                f"The voice gender is {gender_str}."
+        audio_bytes: Optional[bytes] = None
+        try:
+            audio_bytes = _call_model(model_voice)
+        except FuturesTimeoutError:
+            logger.warning("Gemini TTS excedió el timeout de 10s.")
+            return None
+        except Exception as model_err:
+            logger.warning(f"gemini-3.8-flash-tts falló ({model_err}), reintentando con fallback...")
+            fallback_model = genai.GenerativeModel(
+                model_name="gemini-3.8-flash-lite-tts",
+                generation_config=generation_config,
             )
-            directors_note = (
-                f"Deliver this script with a crisp, clear, and energetic native French accent (clean Parisian pronunciation). "
-                f"Speak very dynamically at a fast, fluent, active, and agile pace. Keep the delivery concise, lively, and highly convincing, avoiding any slow speech, artificial pauses, or sluggishness. "
-                f"Execute all formatting brackets like [fast] or [with enthusiasm] with vocal energy."
-            )
-        elif "en" in lang_lower:
-            audio_profile = (
-                f"A highly professional, elegant, elite, and energetic native speaker from the United Kingdom (British RP) or the United States (Standard American English). "
-                f"Speaks fluent, clear, and highly sophisticated English. "
-                f"The voice gender is {gender_str}."
-            )
-            directors_note = (
-                f"Deliver this script with a crisp, clear, and energetic native English accent (no thick regional slang, elegant and clean tone). "
-                f"Speak very dynamically at a fast, fluent, active, and agile pace. Keep the delivery concise, lively, and highly convincing, avoiding any slow speech, artificial pauses, or sluggishness. "
-                f"Execute all formatting brackets like [fast] or [with enthusiasm] with vocal energy."
-            )
-        else:
-            # Por defecto: Español de España (Castellano de Madrid)
-            audio_profile = (
-                f"A native speaker born and raised in Madrid, Spain (European Castilian Spanish, es-ES). "
-                f"Never uses Latin American Spanish or seseo. Pronounces 'z' and soft 'c' with clear Castilian theta (/θ/). "
-                f"The voice gender is {gender_str}."
-            )
-            directors_note = (
-                f"Speak strictly in European Castilian Spanish from Spain (Madrid/Valencia cadence, es-ES), NEVER Latin American Spanish. "
-                f"Use crisp Castilian distinction (/θ/ for 'c'/'z'), lively and natural conversational pace without artificial pauses."
-            )
-
-        prompt_voice = (
-            f"[Audio Profile]\n"
-            f"{audio_profile}\n\n"
-            f"[Scene]\n"
-            f"A modern, warm, welcoming business reception desk.\n\n"
-            f"[Director's Note]\n"
-            f"{directors_note}\n\n"
-            f"[Transcript]\n"
-            f"{text_clean}"
-        )
-
-        from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
-
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            future = executor.submit(model_voice.generate_content, prompt_voice)
             try:
-                response_voice = future.result(timeout=10)
-            except FuturesTimeoutError:
-                logger.warning("Gemini TTS excedió el timeout de 10s; se usará síntesis del navegador.")
+                audio_bytes = _call_model(fallback_model)
+            except Exception:
                 return None
-            except Exception as model_err:
-                logger.warning(f"gemini-3.8-flash-tts falló ({model_err}), reintentando con fallback...")
-                fallback_model = genai.GenerativeModel(
-                    model_name="gemini-3.8-flash-lite-tts",
-                    generation_config=generation_config
-                )
-                future_fb = executor.submit(fallback_model.generate_content, prompt_voice)
-                try:
-                    response_voice = future_fb.result(timeout=10)
-                except Exception:
-                    return None
 
-        for candidate in response_voice.candidates:
-            content = getattr(candidate, 'content', None)
-            parts = getattr(content, 'parts', []) if content else []
-            for part in parts:
-                inline_data = getattr(part, 'inline_data', None)
-                if inline_data:
-                    mime_type = getattr(inline_data, 'mime_type', None)
-                    data_bytes = getattr(inline_data, 'data', None)
-                    if mime_type and data_bytes and mime_type.startswith("audio/"):
-                        audio_bytes = data_bytes
-                        mime_lower = mime_type.lower()
-                        is_raw_pcm = ("l16" in mime_lower or "pcm" in mime_lower) and not audio_bytes.startswith(b"RIFF")
-                        if is_raw_pcm:
-                            # WAV header (44 bytes) for 24000Hz, 16-bit, Mono PCM
-                            channels = 1
-                            bit_depth = 16
-                            sample_rate = 24000
-                            header = b'RIFF'
-                            header += struct.pack('<I', 36 + len(audio_bytes))
-                            header += b'WAVEfmt '
-                            header += struct.pack('<I', 16)
-                            header += struct.pack('<H', 1)
-                            header += struct.pack('<H', channels)
-                            header += struct.pack('<I', sample_rate)
-                            header += struct.pack('<I', sample_rate * channels * (bit_depth // 8))
-                            header += struct.pack('<H', channels * (bit_depth // 8))
-                            header += struct.pack('<H', bit_depth)
-                            header += b'data'
-                            header += struct.pack('<I', len(audio_bytes))
-                            audio_bytes = header + audio_bytes
-                        return base64.b64encode(audio_bytes).decode("utf-8")
-        return None
+        if not audio_bytes:
+            return None
+
+        # Guarda de duración: si el WAV supera ampliamente lo esperado para el nº de palabras,
+        # reintentar una vez para descartar un bucle interno puntual del modelo TTS.
+        word_count = max(1, len(text_clean.split()))
+        max_expected_sec = word_count * 0.55 + 3.5
+        duration_sec = max(0.0, len(audio_bytes) - 44) / 48000.0
+        if duration_sec > max_expected_sec:
+            logger.warning(
+                f"Gemini TTS devolvió {duration_sec:.2f}s para {word_count} palabras "
+                f"(umbral {max_expected_sec:.2f}s); reintentando una vez..."
+            )
+            try:
+                retry_bytes = _call_model(model_voice)
+                if retry_bytes and len(retry_bytes) < len(audio_bytes):
+                    audio_bytes = retry_bytes
+            except Exception:
+                pass
+
+        return base64.b64encode(audio_bytes).decode("utf-8")
     except Exception as e:
         logger.error(f"Error generando TTS: {e}")
         return None
