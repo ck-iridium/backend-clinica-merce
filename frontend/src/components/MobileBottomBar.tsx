@@ -26,6 +26,11 @@ import { useAuthRole } from '@/hooks/useAuthRole';
 import { FlagIcon } from './LanguageSelector';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLanguage } from '@/app/contexts/LanguageContext';
+import {
+  detectSupportMode,
+  exitSupportModeAndReturnToSuperAdmin,
+  performFullLogout,
+} from '@/lib/support-auth';
 
 type MenuLevel = 'main' | 'gestion' | 'configuracion';
 
@@ -50,13 +55,7 @@ export default function MobileBottomBar({ clinicName = "Clínica", logoUrl = nul
   const [impersonateTenantName, setImpersonateTenantName] = useState('');
 
   const handleExitImpersonation = () => {
-    document.cookie = "is_impersonating=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "impersonate_tenant_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "impersonate_tenant_slug=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "impersonate_tenant_name=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "tenant_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "tenant_slug=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    window.location.href = '/super-admin';
+    exitSupportModeAndReturnToSuperAdmin();
   };
 
   useEffect(() => {
@@ -66,21 +65,14 @@ export default function MobileBottomBar({ clinicName = "Clínica", logoUrl = nul
   }, [authUserName]);
 
   useEffect(() => {
-    // Helper simple para leer cookies del lado del cliente
-    function getCookie(name: string): string | null {
-      if (typeof document === 'undefined') return null;
-      const value = `; ${document.cookie}`;
-      const parts = value.split(`; ${name}=`);
-      if (parts.length === 2) return parts.pop()?.split(';').shift() || null;
-      return null;
-    }
-
-    const isImp = getCookie('is_impersonating') === 'true';
-    if (isImp) {
-      setIsImpersonating(true);
-      const tName = getCookie('impersonate_tenant_name') || 'Clínica';
-      setImpersonateTenantName(decodeURIComponent(tName));
-    }
+    let active = true;
+    detectSupportMode().then(({ isSupportMode, tenantName }) => {
+      if (!active) return;
+      if (isSupportMode) {
+        setIsImpersonating(true);
+        setImpersonateTenantName(tenantName || clinicName || 'Clínica');
+      }
+    });
 
     try {
       const userStr = localStorage.getItem('user');
@@ -131,7 +123,8 @@ export default function MobileBottomBar({ clinicName = "Clínica", logoUrl = nul
       }
     }
     fetchPlan();
-  }, []);
+    return () => { active = false; };
+  }, [clinicName]);
 
 
   // Reiniciar el nivel de menú al cerrar
@@ -231,10 +224,10 @@ export default function MobileBottomBar({ clinicName = "Clínica", logoUrl = nul
     setMenuLevel('main');
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('user');
+  const handleLogout = async () => {
     setIsMobileOpen(false);
-    router.push('/login');
+    await performFullLogout();
+    window.location.href = '/login';
   };
 
   const slideVariants = {
@@ -485,7 +478,7 @@ export default function MobileBottomBar({ clinicName = "Clínica", logoUrl = nul
                                 className="w-full flex items-center justify-center gap-2 bg-[#d4af37] hover:bg-[#b08e23] text-stone-950 font-sans font-bold text-[11px] uppercase tracking-wider py-2 px-3 rounded-xl transition-all shadow-md active:scale-95 cursor-pointer"
                               >
                                 <LogOut size={13} strokeWidth={2.5} />
-                                <span>Salir y Volver</span>
+                                <span>Cerrar Modo Soporte</span>
                               </button>
                             </div>
                           )}

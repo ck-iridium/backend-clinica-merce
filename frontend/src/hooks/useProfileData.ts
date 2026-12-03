@@ -7,6 +7,7 @@ import { getUserProfile, updateUserProfile, updateMyPinAction } from '@/app/acti
 import { toast } from 'sonner';
 import { useAuthRole } from '@/hooks/useAuthRole';
 import { useFeedback } from '@/app/contexts/FeedbackContext';
+import { performFullLogout } from '@/lib/support-auth';
 
 function getCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;
@@ -354,7 +355,7 @@ export function useProfileData() {
     handleCropComplete,
     handleRemoveAvatar,
     handleMediaSelected,
-    handleLogout: () => { localStorage.removeItem('user'); router.push('/login'); },
+    handleLogout: async () => { await performFullLogout(); window.location.href = '/login'; },
     handleSaveAll: async () => {
       if (!user) return;
       setSavingPrefs(true);

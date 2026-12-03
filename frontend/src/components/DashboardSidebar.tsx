@@ -10,7 +10,12 @@ import {
   MoreHorizontal, Briefcase, FileText, CreditCard, MapPin, Clock, ShieldAlert,
   QrCode, Lock, LifeBuoy
 } from 'lucide-react';
-import { getSupportSessionContext } from '@/lib/support-auth';
+import {
+  getSupportSessionContext,
+  detectSupportMode,
+  exitSupportModeAndReturnToSuperAdmin,
+  performFullLogout,
+} from '@/lib/support-auth';
 
 function getCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;
@@ -171,22 +176,19 @@ export default function DashboardSidebar({
     if (typeof window !== 'undefined') {
       setIsEmbedded(window.self !== window.top || window.location.search.includes('embedded=true'));
     }
-    const isImp = getCookie('is_impersonating') === 'true';
-    if (isImp) {
-      setIsImpersonating(true);
-      const tName = getCookie('impersonate_tenant_name') || 'Clínica';
-      setImpersonateTenantName(decodeURIComponent(tName));
-    }
-  }, []);
+    let active = true;
+    detectSupportMode().then(({ isSupportMode, tenantName }) => {
+      if (!active) return;
+      if (isSupportMode) {
+        setIsImpersonating(true);
+        setImpersonateTenantName(tenantName || clinicName || 'Clínica');
+      }
+    });
+    return () => { active = false; };
+  }, [clinicName]);
 
   const handleExitImpersonation = () => {
-    document.cookie = "is_impersonating=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "impersonate_tenant_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "impersonate_tenant_slug=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "impersonate_tenant_name=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "tenant_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "tenant_slug=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    window.location.href = '/super-admin';
+    exitSupportModeAndReturnToSuperAdmin();
   };
 
   useEffect(() => {
@@ -276,9 +278,9 @@ export default function DashboardSidebar({
 
 
 
-  const handleLogout = () => {
-    localStorage.removeItem('user');
-    router.push('/login');
+  const handleLogout = async () => {
+    await performFullLogout();
+    window.location.href = '/login';
   };
 
   useEffect(() => {
@@ -674,7 +676,7 @@ export default function DashboardSidebar({
                         className="w-full flex items-center justify-center gap-2 bg-[#FF6B00] hover:bg-[#EA5E00] text-white font-sans font-bold text-[11px] uppercase tracking-wider py-2 px-3 rounded-xl transition-all shadow-md active:scale-95 cursor-pointer"
                       >
                         <LogOut size={13} strokeWidth={2.5} />
-                        <span>Salir y Volver</span>
+                        <span>Cerrar Modo Soporte</span>
                       </button>
                     </div>
                     <DropdownMenuSeparator className="bg-stone-800" />

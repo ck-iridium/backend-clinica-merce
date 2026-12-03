@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
+import { clearImpersonationCookies } from '@/lib/support-auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
@@ -89,6 +90,7 @@ export default function LoginPage() {
       }
 
       localStorage.setItem('user', JSON.stringify(userPayload))
+      clearImpersonationCookies()
 
       // 1. Si venía con un parámetro redirect explícito (ej. aceptar invitación)
       const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
