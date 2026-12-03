@@ -45,9 +45,9 @@ def _extract_wav_bytes(response_voice) -> Optional[bytes]:
 
 def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = "es") -> Optional[str]:
     """
-    Sintetiza texto limpio en audio WAV usando Gemini 3.8 Flash TTS (single-pass).
-    Envía únicamente el texto limpio para evitar que el modelo repita la locución
-    o confunda etiquetas de dirección con el contenido a pronunciar.
+    Sintetiza texto limpio en audio WAV usando Gemini 3.8 Flash TTS (single-pass)
+    con directiva breve de acento regional (castellano de España por defecto)
+    para evitar acento latino sin provocar fugas ni repeticiones.
     """
     try:
         import re
@@ -60,6 +60,17 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
         text_clean = re.sub(r"\s+", " ", text_clean).strip()
         if not text_clean:
             return None
+
+        lang_lower = str(lang or "es").lower().strip()
+        if lang_lower.startswith("fr") or "fran" in lang_lower:
+            accent_prefix = "Say in a natural Parisian French accent"
+        elif lang_lower.startswith("en") or "ingl" in lang_lower:
+            accent_prefix = "Say in a natural British English accent"
+        else:
+            accent_prefix = "Say in a natural Madrid Spanish accent"
+
+        safe_quote_text = text_clean.replace('"', "'")
+        tts_prompt = f'{accent_prefix}: "{safe_quote_text}"'
 
         genai.configure(api_key=api_key)
         voice_name = "Algieba" if voice_gender == "male" else "Zephyr"
@@ -82,7 +93,7 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
 
         def _call_model(model_instance) -> Optional[bytes]:
             with ThreadPoolExecutor(max_workers=1) as executor:
-                future = executor.submit(model_instance.generate_content, text_clean)
+                future = executor.submit(model_instance.generate_content, tts_prompt)
                 resp = future.result(timeout=10)
                 return _extract_wav_bytes(resp)
 
@@ -109,7 +120,7 @@ def generate_gemini_tts(text: str, voice_gender: str, api_key: str, lang: str = 
         # Guarda de duración: si el WAV supera ampliamente lo esperado para el nº de palabras,
         # reintentar una vez para descartar un bucle interno puntual del modelo TTS.
         word_count = max(1, len(text_clean.split()))
-        max_expected_sec = word_count * 0.55 + 3.5
+        max_expected_sec = word_count * 0.65 + 4.0
         duration_sec = max(0.0, len(audio_bytes) - 44) / 48000.0
         if duration_sec > max_expected_sec:
             logger.warning(
