@@ -291,35 +291,59 @@ def public_booking(request: Request, booking: schemas.PublicBookingRequest, back
 
     if requires_payment and settings.stripe_account_id and settings.stripe_charges_enabled:
         stripe.api_key = os.environ.get("STRIPE_SECRET_KEY")
-        frontend_url = os.environ.get("FRONTEND_URL", "http://localhost:3000")
-        
-        try:
-            session = stripe.checkout.Session.create(
-                payment_method_types=['card'],
-                line_items=[{
-                    'price_data': {
-                        'currency': 'eur',
-                        'unit_amount': int(deposit_amount * 100),
-                        'product_data': {
-                            'name': f"Fianza - {service.name}",
-                            'description': f"Reserva {appt.start_time.strftime('%d/%m/%Y %H:%M')}",
-                        },
+        if not stripe.api_key:
+            db.query(models.VerificationCode).filter(models.VerificationCode.appointment_id == appt.id).delete()
+            db.delete(appt)
+            db.commit()
+            raise HTTPException(status_code=500, detail="Falta configurar STRIPE_SECRET_KEY en el servidor.")
+
+        origin = (request.headers.get("origin") or "").strip().rstrip("/")
+        raw_frontend_url = origin if origin.startswith(("http://", "https://")) else os.environ.get("FRONTEND_URL", "http://localhost:3000")
+        frontend_url = raw_frontend_url.strip().rstrip("/")
+        if not frontend_url.startswith(("http://", "https://")):
+            frontend_url = f"https://{frontend_url}"
+
+        checkout_params = {
+            "payment_method_types": ["card"],
+            "line_items": [{
+                "price_data": {
+                    "currency": "eur",
+                    "unit_amount": int(round(deposit_amount * 100)),
+                    "product_data": {
+                        "name": f"Fianza - {service.name}",
+                        "description": f"Reserva {appt.start_time.strftime('%d/%m/%Y %H:%M')}",
                     },
-                    'quantity': 1,
-                }],
-                mode='payment',
-                success_url=f"{frontend_url}/reserva/exito?session_id={{CHECKOUT_SESSION_ID}}",
-                cancel_url=f"{frontend_url}/reserva/cancelada",
-                client_reference_id=appt.id,
-                stripe_account=settings.stripe_account_id # Cargo directo en cuenta conectada
-            )
-            
+                },
+                "quantity": 1,
+            }],
+            "mode": "payment",
+            "success_url": f"{frontend_url}/reserva/exito?session_id={{CHECKOUT_SESSION_ID}}",
+            "cancel_url": f"{frontend_url}/reserva/cancelada",
+            "client_reference_id": str(appt.id),
+        }
+
+        try:
+            try:
+                session = stripe.checkout.Session.create(
+                    **checkout_params,
+                    stripe_account=settings.stripe_account_id, # Cargo directo en cuenta conectada
+                )
+            except Exception as connect_err:
+                err_msg = str(connect_err).lower()
+                # Si la cuenta vinculada coincide con la propia cuenta plataforma (PROBOOKIA),
+                # Stripe rechaza la cabecera Stripe-Account; reintentamos como cobro directo de plataforma.
+                if "own account" in err_msg or "cannot specify the 'stripe-account' header" in err_msg:
+                    print(f"[STRIPE] Reintentando checkout sin stripe_account (cuenta plataforma): {connect_err}", flush=True)
+                    session = stripe.checkout.Session.create(**checkout_params)
+                else:
+                    raise
+
             appt.status = "awaiting_payment"
             appt.payment_status = "awaiting_payment"
             db.commit()
-            
+
             checkout_url = session.url
-            
+
             # Programar la liberación del slot a los 10 minutos
             def release_unpaid_slot(appt_id):
                 from ..database import SessionLocal
@@ -331,7 +355,7 @@ def public_booking(request: Request, booking: schemas.PublicBookingRequest, back
                         appointment.status = "cancelled"
                         appointment.notes = (appointment.notes or "") + "\n[Sistema] Cita cancelada por falta de pago (fianza expirada)."
                         db_local.commit()
-                        
+
                         # Notificar cancelación al panel
                         from ..utils.notifications import create_admin_notification
                         create_admin_notification(
@@ -342,29 +366,45 @@ def public_booking(request: Request, booking: schemas.PublicBookingRequest, back
                             metadata={"appointment_id": appt_id},
                             tenant_id=appointment.tenant_id
                         )
-                        
+
                         print(f"Slot liberado: Cita {appt_id} cancelada tras 10 min sin pago.")
                 finally:
                     db_local.close()
 
-            run_date = datetime.now() + timedelta(minutes=10)
-            scheduler.add_job(release_unpaid_slot, 'date', run_date=run_date, args=[appt.id])
+            try:
+                run_date = datetime.now() + timedelta(minutes=10)
+                scheduler.add_job(release_unpaid_slot, 'date', run_date=run_date, args=[appt.id])
+            except Exception as sched_err:
+                print(f"[SCHEDULER] Error programando liberación de slot para cita {appt.id}: {sched_err}", flush=True)
 
             # RESTAURAR NOTIFICACIÓN INICIAL (Para que suene el sonido en el panel)
-            from ..utils.notifications import create_admin_notification
-            create_admin_notification(
-                db, 
-                title="✨ Nueva Reserva Web", 
-                description=f"Cita de {client.name} para {appt.start_time.strftime('%H:%M')}",
-                type="info",
-                metadata={"appointment_id": appt.id},
-                tenant_id=appt.tenant_id
-            )
+            try:
+                from ..utils.notifications import create_admin_notification
+                create_admin_notification(
+                    db,
+                    title="✨ Nueva Reserva Web",
+                    description=f"Cita de {client.name} para {appt.start_time.strftime('%H:%M')}",
+                    type="info",
+                    metadata={"appointment_id": appt.id},
+                    tenant_id=appt.tenant_id
+                )
+            except Exception as notif_err:
+                print(f"[NOTIF] Error creando notificación admin para cita {appt.id}: {notif_err}", flush=True)
 
         except Exception as e:
-            print(f"Error creando sesión de Stripe: {e}")
-            # Si falla Stripe, permitimos la reserva normal web_pending
-            pass
+            print(f"[STRIPE] Error creando sesión de Stripe para cita {appt.id}: {e}", flush=True)
+            # Revertir la cita sin pago para no confirmar reservas gratis cuando el servicio exige fianza
+            try:
+                db.query(models.VerificationCode).filter(models.VerificationCode.appointment_id == appt.id).delete()
+                db.delete(appt)
+                db.commit()
+            except Exception as rollback_err:
+                db.rollback()
+                print(f"[STRIPE] Error revirtiendo cita {appt.id}: {rollback_err}", flush=True)
+            raise HTTPException(
+                status_code=502,
+                detail=f"No se pudo iniciar la pasarela de pago de Stripe: {str(e)}"
+            )
 
     # Si la cita requiere verificación OTP (cliente nuevo/no verificado):
     if appt.status == "pending_verification":
