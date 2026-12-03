@@ -29,6 +29,7 @@ import { useLanguage } from '@/app/contexts/LanguageContext';
 import {
   detectSupportMode,
   exitSupportModeAndReturnToSuperAdmin,
+  getSupportCookie,
   performFullLogout,
 } from '@/lib/support-auth';
 
@@ -89,7 +90,7 @@ export default function MobileBottomBar({ clinicName = "Clínica", logoUrl = nul
     async function fetchPlan() {
       try {
         const userSession = localStorage.getItem('user');
-        let tenantId = getCookie('tenant_id') || '';
+        let tenantId = getSupportCookie('tenant_id') || '';
         let authToken = '';
         
         if (userSession) {
