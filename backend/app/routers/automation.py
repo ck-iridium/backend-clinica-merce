@@ -1,5 +1,6 @@
 import os
-from fastapi import APIRouter, Depends, HTTPException, Header, BackgroundTasks
+import base64
+from fastapi import APIRouter, Depends, HTTPException, Header, BackgroundTasks, Response
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, date
 from .. import models
@@ -244,6 +245,7 @@ def get_appointment_for_cancellation(
     return {
         "id": appt.id,
         "service_name": appt.service.name,
+        "location_name": appt.location.name if appt.location else None,
         "date": date_str,
         "time": time_str,
         "status": appt.status
@@ -281,3 +283,29 @@ def cancel_appointment(
         "client_email": appt.client.email,
         "client_phone": appt.client.phone
     }
+
+
+@router.get("/tenant-logo/{tenant_id}")
+def get_tenant_logo_image(tenant_id: str, db: Session = Depends(get_db)):
+    """Public endpoint to serve the tenant's logo as an actual image for email clients."""
+    settings = db.query(models.ClinicSettings).filter(
+        models.ClinicSettings.tenant_id == tenant_id
+    ).first()
+    if not settings:
+        raise HTTPException(status_code=404, detail="Logo no encontrado")
+
+    raw_logo = settings.logo_app_b64 or settings.logo_pdf_b64
+    if not raw_logo or not raw_logo.startswith("data:image/"):
+        raise HTTPException(status_code=404, detail="Logo no disponible")
+
+    try:
+        header, b64_data = raw_logo.split(",", 1)
+        mime_type = header.split(";")[0].replace("data:", "").strip()
+        image_bytes = base64.b64decode(b64_data)
+        return Response(
+            content=image_bytes,
+            media_type=mime_type,
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+    except Exception:
+        raise HTTPException(status_code=400, detail="Logo inválido")

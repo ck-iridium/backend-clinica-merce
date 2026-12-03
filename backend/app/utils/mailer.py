@@ -104,33 +104,139 @@ def send_email(to_email: str, subject: str, body_html: str, settings=None, reply
         logger.error(f"❌ ERROR TOTAL EN MAILER: {str(e)}")
         return False
 
-def get_html_template(content_html, clinic_name, clinic_phone, subtitle="ProBookia", footer_text=None):
-    """Plantilla base para correos corporativos de ProBookia"""
-    footer_content = footer_text or f"Este es un mensaje automático de <b>{clinic_name}</b> en ProBookia.<br>Cualquier duda, contáctanos en el <b>{clinic_phone}</b>."
+def _get_contrast_text_color(hex_color: str) -> str:
+    """Devuelve #FFFFFF o #1C1917 según la luminancia del color hexadecimal."""
+    if not hex_color or not isinstance(hex_color, str):
+        return "#FFFFFF"
+    cleaned = hex_color.strip().lstrip("#")
+    if len(cleaned) == 3:
+        cleaned = "".join(c * 2 for c in cleaned)
+    if len(cleaned) != 6:
+        return "#FFFFFF"
+    try:
+        r, g, b = int(cleaned[0:2], 16), int(cleaned[2:4], 16), int(cleaned[4:6], 16)
+        luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+        return "#1C1917" if luminance > 0.62 else "#FFFFFF"
+    except ValueError:
+        return "#FFFFFF"
+
+
+def get_tenant_email_theme(settings=None) -> dict:
+    """Extrae los colores del tenant desde ClinicSettings con fallbacks Quiet Luxury."""
+    primary = (
+        getattr(settings, "accent_color_primary", None)
+        or getattr(settings, "accent_color", None)
+        or "#1C1917"
+    )
+    secondary = getattr(settings, "accent_color_secondary", None) or "#1C1917"
+    return {
+        "primary": primary,
+        "secondary": secondary,
+        "primary_fg": _get_contrast_text_color(primary),
+        "bg": "#FAF9F6",
+        "card_bg": "#FFFFFF",
+        "surface": "#F5F5F4",
+        "border": "#E7E5E4",
+        "text": "#1C1917",
+        "muted": "#78716C",
+    }
+
+
+def resolve_tenant_frontend_url(tenant=None) -> str:
+    """Resuelve la URL pública del tenant priorizando su dominio personalizado."""
+    if tenant and getattr(tenant, "custom_domain", None):
+        domain = tenant.custom_domain.strip().rstrip("/")
+        if domain:
+            if not domain.startswith(("http://", "https://")):
+                domain = f"https://{domain}"
+            return domain
+
+    env_frontend = os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
+    slug = getattr(tenant, "slug", None) if tenant else None
+
+    if os.environ.get("RENDER") == "true" or (env_frontend and "localhost" not in env_frontend):
+        if slug:
+            return f"https://{slug}.probookia.com"
+        return env_frontend or "https://www.probookia.com"
+
+    if env_frontend:
+        return env_frontend
+    return f"http://{slug}.localhost:3000" if slug else "http://localhost:3000"
+
+
+def resolve_tenant_logo_url(settings=None, tenant=None) -> str | None:
+    """Devuelve una URL pública HTTPS/HTTP para el logo del tenant compatible con clientes de email."""
+    if not settings:
+        return None
+    raw_logo = getattr(settings, "logo_app_b64", None) or getattr(settings, "logo_pdf_b64", None)
+    if not raw_logo:
+        return None
+    if raw_logo.startswith(("http://", "https://")):
+        return raw_logo
+    if raw_logo.startswith("data:image/") and tenant:
+        api_base = (
+            os.environ.get("API_PUBLIC_URL")
+            or os.environ.get("BACKEND_URL")
+            or os.environ.get("RENDER_EXTERNAL_URL")
+            or ""
+        ).strip().rstrip("/")
+        if api_base:
+            return f"{api_base}/automation/tenant-logo/{tenant.id}"
+    return None
+
+
+def get_html_template(
+    content_html,
+    clinic_name,
+    clinic_phone,
+    subtitle=None,
+    footer_text=None,
+    logo_url=None,
+    theme=None,
+):
+    """Plantilla base Quiet Luxury para correos corporativos adaptada al branding del tenant."""
+    t = theme or get_tenant_email_theme(None)
+    footer_content = footer_text or (
+        f"Este es un mensaje automático de <b>{clinic_name}</b>."
+        + (f"<br>Cualquier duda, contáctanos en el <b>{clinic_phone}</b>." if clinic_phone else "")
+    )
+    logo_html = (
+        f'<img src="{logo_url}" alt="{clinic_name}" style="max-height: 52px; max-width: 220px; width: auto; display: block; margin: 0 auto 10px auto;" />'
+        if logo_url
+        else f'<h1 style="margin: 0; color: {t["text"]}; font-size: 24px; letter-spacing: -0.5px; font-weight: 700;">{clinic_name}</h1>'
+    )
+    subtitle_html = (
+        f'<p style="margin: 6px 0 0 0; color: {t["muted"]}; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 2px;">{subtitle}</p>'
+        if subtitle
+        else ""
+    )
     return f"""
     <html>
-    <body style="margin: 0; padding: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #fcfaf9;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #fcfaf9;">
+    <body style="margin: 0; padding: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: {t["bg"]};">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: {t["bg"]};">
             <tr>
-                <td align="center" style="padding: 40px 0;">
-                    <table width="600" border="0" cellspacing="0" cellpadding="0" style="background-color: #ffffff; border-radius: 24px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04); border: 1px solid #f0eeeb;">
+                <td align="center" style="padding: 40px 16px;">
+                    <table width="600" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; width: 100%; background-color: {t["card_bg"]}; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04); border: 1px solid {t["border"]};">
+                        <tr>
+                            <td style="height: 4px; background-color: {t["primary"]}; font-size: 0; line-height: 0;">&nbsp;</td>
+                        </tr>
                         <!-- Header -->
                         <tr>
-                            <td align="center" style="padding: 36px 0; background-color: #faf9f7; border-bottom: 1px solid #f0eeeb;">
-                                <h1 style="margin: 0; color: #1c1917; font-size: 26px; letter-spacing: -0.5px; font-weight: 800;">{clinic_name}</h1>
-                                <p style="margin: 6px 0 0 0; color: #a8a29e; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px;">{subtitle}</p>
+                            <td align="center" style="padding: 32px 24px; background-color: {t["card_bg"]}; border-bottom: 1px solid {t["border"]};">
+                                {logo_html}
+                                {subtitle_html}
                             </td>
                         </tr>
                         <!-- Content -->
                         <tr>
-                            <td style="padding: 44px 40px;">
+                            <td style="padding: 40px 36px;">
                                 {content_html}
                             </td>
                         </tr>
                         <!-- Footer -->
                         <tr>
-                            <td align="center" style="padding: 24px 30px; background-color: #faf9f7; border-top: 1px solid #f0eeeb;">
-                                <p style="margin: 0; color: #a8a29e; font-size: 12px; line-height: 1.6;">
+                            <td align="center" style="padding: 24px 30px; background-color: {t["bg"]}; border-top: 1px solid {t["border"]};">
+                                <p style="margin: 0; color: {t["muted"]}; font-size: 12px; line-height: 1.6;">
                                     {footer_content}
                                 </p>
                             </td>
@@ -157,16 +263,13 @@ def send_appointment_notification(appointment_id: str, type: str, otp_code: str 
             return
 
         settings = db.query(models.ClinicSettings).filter(models.ClinicSettings.tenant_id == appointment.tenant_id).first()
-        
-        frontend_url = os.environ.get("FRONTEND_URL")
-        if not frontend_url:
-            # Si estamos en Render, usar el dominio de producción
-            if os.environ.get("RENDER") == "true":
-                frontend_url = "https://www.esteticamerce.com"
-            else:
-                frontend_url = "http://localhost:3000"
-        frontend_url = frontend_url.rstrip('/')
-        clinic_name = settings.clinic_name
+        tenant = db.query(models.Tenant).filter(models.Tenant.id == appointment.tenant_id).first()
+
+        frontend_url = resolve_tenant_frontend_url(tenant)
+        theme = get_tenant_email_theme(settings)
+        logo_url = resolve_tenant_logo_url(settings, tenant)
+        clinic_name = settings.clinic_name if settings else (tenant.name if tenant else "Tu Centro")
+        clinic_phone = settings.clinic_phone if settings else ""
         service = appointment.service
         client = appointment.client
         
@@ -182,164 +285,150 @@ def send_appointment_notification(appointment_id: str, type: str, otp_code: str 
         loc_address = location.address if location else (settings.clinic_address if settings else "")
         
         location_card_html = f"""
-        <div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #f9e1e3; text-align: center;">
-            <p style="margin: 0; color: #d9777f; font-weight: bold; font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">UBICACIÓN / SEDE</p>
-            <p style="margin: 6px 0 2px 0; font-size: 15px; color: #5c4d4f; font-weight: 700;">📍 {loc_name}</p>
-            {f'<p style="margin: 2px 0 0 0; color: #887a7c; font-size: 13px;">{loc_address}</p>' if loc_address else ''}
+        <div style="margin-top: 18px; padding-top: 18px; border-top: 1px solid {theme["border"]}; text-align: center;">
+            <p style="margin: 0; color: {theme["primary"]}; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px;">Ubicación / Sede</p>
+            <p style="margin: 6px 0 2px 0; font-size: 15px; color: {theme["text"]}; font-weight: 700;">{loc_name}</p>
+            {f'<p style="margin: 2px 0 0 0; color: {theme["muted"]}; font-size: 13px;">{loc_address}</p>' if loc_address else ''}
+        </div>
+        """
+
+        appointment_card_html = f"""
+        <div style="background-color: {theme["bg"]}; border: 1px solid {theme["border"]}; border-radius: 16px; padding: 28px 24px; text-align: center;">
+            <p style="margin: 0; color: {theme["primary"]}; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px;">Detalles de la Cita</p>
+            <p style="margin: 14px 0 4px 0; font-size: 22px; color: {theme["text"]}; font-weight: 800;">{date_str}</p>
+            <p style="margin: 0; font-size: 16px; color: {theme["text"]}; font-weight: 600;">a las {time_str}</p>
+            <div style="display: inline-block; background-color: {theme["primary"]}; color: {theme["primary_fg"]}; padding: 8px 18px; border-radius: 999px; margin-top: 18px; font-weight: 700; font-size: 13px;">
+                {service.name}
+            </div>
+            {location_card_html}
         </div>
         """
         
         if type == 'new_web_booking':
-            # Flujo A: Aviso al Administrador (Estilo Profesional)
+            # Flujo A: Aviso al Administrador
             admin_email = settings.clinic_email
             if admin_email:
-                subject = f"🔔 Nueva Solicitud: {client.name}"
+                subject = f"Nueva Solicitud: {client.name}"
                 content = f"""
-                <h3 style="color: #444; margin-bottom: 20px;">¡Tienes una nueva solicitud web!</h3>
-                <div style="background-color: #fdf2f3; border-radius: 16px; padding: 25px; border: 1px solid #f9e1e3;">
-                    <p style="margin: 0 0 10px 0; color: #d9777f; font-weight: bold; font-size: 13px;">DETALLES DE LA CLIENTA</p>
-                    <p style="margin: 0; font-size: 18px; color: #5c4d4f; font-weight: 700;">{client.name}</p>
-                    <p style="margin: 5px 0 0 0; color: #887a7c; font-size: 14px;">Teléfono: <b>{client.phone}</b></p>
+                <h2 style="color: {theme["text"]}; margin: 0 0 18px 0; font-size: 20px;">Nueva solicitud de reserva web</h2>
+                <div style="background-color: {theme["bg"]}; border-radius: 16px; padding: 24px; border: 1px solid {theme["border"]};">
+                    <p style="margin: 0 0 10px 0; color: {theme["primary"]}; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Detalles del cliente</p>
+                    <p style="margin: 0; font-size: 18px; color: {theme["text"]}; font-weight: 700;">{client.name}</p>
+                    <p style="margin: 5px 0 0 0; color: {theme["muted"]}; font-size: 14px;">Teléfono: <b>{client.phone}</b></p>
                     
-                    <div style="margin-top: 20px; padding-top: 20px; border-top: 1px dashed #f3c7cb;">
-                        <p style="margin: 0; color: #5c4d4f; font-size: 15px;"><b>Tratamiento:</b> {service.name}</p>
-                        <p style="margin: 5px 0 0 0; color: #5c4d4f; font-size: 15px;"><b>Horario:</b> {date_str} a las {time_str}</p>
-                        <p style="margin: 5px 0 0 0; color: #5c4d4f; font-size: 15px;"><b>Sede:</b> {loc_name}{f" ({loc_address})" if loc_address else ""}</p>
+                    <div style="margin-top: 18px; padding-top: 18px; border-top: 1px solid {theme["border"]};">
+                        <p style="margin: 0; color: {theme["text"]}; font-size: 15px;"><b>Tratamiento:</b> {service.name}</p>
+                        <p style="margin: 6px 0 0 0; color: {theme["text"]}; font-size: 15px;"><b>Horario:</b> {date_str} a las {time_str}</p>
+                        <p style="margin: 6px 0 0 0; color: {theme["text"]}; font-size: 15px;"><b>Sede:</b> {loc_name}{f" ({loc_address})" if loc_address else ""}</p>
                     </div>
                 </div>
-                <p style="margin-top: 30px; font-size: 14px; color: #887a7c; text-align: center;">Entra en la agenda para gestionar esta cita.</p>
+                <p style="margin-top: 26px; font-size: 14px; color: {theme["muted"]}; text-align: center;">Entra en la agenda para gestionar esta cita.</p>
                 """
-                send_email(admin_email, subject, get_html_template(content, clinic_name, settings.clinic_phone), settings=settings)
+                send_email(admin_email, subject, get_html_template(content, clinic_name, clinic_phone, logo_url=logo_url, theme=theme), settings=settings)
                 
         elif type == 'verification_email':
             if client.email:
                 subject = f"Confirma tu cita en {clinic_name}"
                 content = f"""
-                <h2 style="color: #5c4d4f; margin-bottom: 5px;">¡Casi listos, {client.name}!</h2>
-                <p style="color: #887a7c; font-size: 15px; line-height: 1.5; margin-bottom: 30px;">
+                <h2 style="color: {theme["text"]}; margin: 0 0 8px 0; font-size: 22px;">¡Casi listos, {client.name}!</h2>
+                <p style="color: {theme["muted"]}; font-size: 15px; line-height: 1.6; margin: 0 0 28px 0;">
                     Para completar tu reserva y bloquear tu hueco en la agenda, por favor haz clic en el siguiente botón:
                 </p>
                 
-                <div style="background-color: #ffffff; border: 2px solid #fdf2f3; border-radius: 20px; padding: 30px; text-align: center;">
-                    <p style="margin: 0; color: #d9777f; font-weight: bold; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Detalles de la Cita</p>
-                    <p style="margin: 15px 0 5px 0; font-size: 22px; color: #5c4d4f; font-weight: 800;">{date_str}</p>
-                    <p style="margin: 0; font-size: 16px; color: #5c4d4f; font-weight: 600;">a las {time_str}</p>
-                    <div style="display: inline-block; background-color: #fdf2f3; color: #d9777f; padding: 8px 16px; border-radius: 10px; margin-top: 20px; font-weight: bold; font-size: 14px;">
-                        {service.name}
-                    </div>
-                    {location_card_html}
-                </div>
+                {appointment_card_html}
                 
-                <div style="margin-top: 35px; text-align: center;">
-                    <a href="{frontend_url}/reservar/verificar?id={appointment.id}" style="display: inline-block; background-color: #d9777f; color: #ffffff; text-decoration: none; padding: 14px 28px; font-weight: bold; border-radius: 12px; font-size: 16px; box-shadow: 0 4px 15px rgba(217,119,127,0.3);">
+                <div style="margin-top: 32px; text-align: center;">
+                    <a href="{frontend_url}/reservar/verificar?id={appointment.id}" style="display: inline-block; background-color: {theme["primary"]}; color: {theme["primary_fg"]}; text-decoration: none; padding: 14px 28px; font-weight: 700; border-radius: 12px; font-size: 15px;">
                         Confirmar mi cita ahora
                     </a>
-                    <p style="margin: 15px 0 0 0; color: #a49697; font-size: 12px;">Tienes 30 minutos para confirmar. Si no lo haces, el hueco quedará libre.</p>
+                    <p style="margin: 14px 0 0 0; color: {theme["muted"]}; font-size: 12px;">Tienes 30 minutos para confirmar. Si no lo haces, el hueco quedará libre.</p>
                 </div>
                 """
                 verify_url = f"{frontend_url}/reservar/verificar?id={appointment.id}"
-                print("\n" + "="*60)
-                print(f"🆔 CONFIRMACIÓN DE CITA PARA: {client.name}")
-                print(f"🔗 URL: {verify_url}")
-                print("="*60 + "\n")
+                send_email(client.email, subject, get_html_template(content, clinic_name, clinic_phone, logo_url=logo_url, theme=theme), settings=settings)
+                print(f"[MAILER_VERIFY] URL enviada a {client.email}: {verify_url}", flush=True)
         elif type == 'otp_verification':
             target_to = (client.email if client else None)
             print(f"[MAILER_OTP] Despachando notificación OTP '{otp_code}' a cliente: {target_to} (Cita: {appointment_id})", flush=True)
             if target_to and otp_code:
                 subject = f"{otp_code} es tu código de confirmación en {clinic_name}"
                 content = f"""
-                <h2 style="color: #5c4d4f; margin-bottom: 5px;">¡Hola, {client.name}!</h2>
-                <p style="color: #887a7c; font-size: 15px; line-height: 1.5; margin-bottom: 25px;">
+                <h2 style="color: {theme["text"]}; margin: 0 0 8px 0; font-size: 22px;">¡Hola, {client.name}!</h2>
+                <p style="color: {theme["muted"]}; font-size: 15px; line-height: 1.6; margin: 0 0 25px 0;">
                     Introduce el siguiente código numérico en la pantalla para confirmar tu cita. Este paso solo te lo pediremos en tu primera reserva:
                 </p>
                 
-                <div style="background-color: #ffffff; border: 2px solid #fdf2f3; border-radius: 20px; padding: 25px 20px; text-align: center; margin-bottom: 25px;">
-                    <p style="margin: 0; color: #a49697; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 2px;">CÓDIGO DE VERIFICACIÓN</p>
-                    <p style="margin: 10px 0 0 0; font-size: 38px; color: #1c1917; font-weight: 800; letter-spacing: 8px; font-family: monospace;">{otp_code}</p>
+                <div style="background-color: {theme["bg"]}; border: 1px solid {theme["border"]}; border-radius: 16px; padding: 24px 20px; text-align: center; margin-bottom: 24px;">
+                    <p style="margin: 0; color: {theme["muted"]}; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px;">Código de verificación</p>
+                    <p style="margin: 10px 0 0 0; font-size: 36px; color: {theme["text"]}; font-weight: 800; letter-spacing: 8px; font-family: monospace;">{otp_code}</p>
                 </div>
                 
-                <p style="margin: 0; color: #a49697; font-size: 12px; text-align: center;">El código caduca en 10 minutos. No lo compartas con nadie.</p>
+                <p style="margin: 0; color: {theme["muted"]}; font-size: 12px; text-align: center;">El código caduca en 10 minutos. No lo compartas con nadie.</p>
                 """
-                sent_ok = send_email(target_to, subject, get_html_template(content, clinic_name, settings.clinic_phone), settings=settings)
+                sent_ok = send_email(target_to, subject, get_html_template(content, clinic_name, clinic_phone, logo_url=logo_url, theme=theme), settings=settings)
                 print(f"[MAILER_OTP] Resultado de envío a {target_to}: {sent_ok}", flush=True)
             else:
                 print(f"[MAILER_OTP_ERROR] No se pudo enviar OTP: target_to={target_to}, otp_code={otp_code}", flush=True)
 
         elif type == 'confirmation':
-            # Flujo B: Confirmación al Cliente (Estilo Premium) con enlace de cancelación
+            # Flujo B: Confirmación al Cliente (Quiet Luxury) con enlace de cancelación
             if client.email:
-                subject = f"✨ Tu cita en {clinic_name} está confirmada"
+                subject = f"Tu cita en {clinic_name} está confirmada"
                 content = f"""
-                <h2 style="color: #5c4d4f; margin-bottom: 5px;">¡Hola, {client.name}!</h2>
-                <p style="color: #887a7c; font-size: 15px; line-height: 1.5; margin-bottom: 30px;">Nos alegra confirmarte que tu reserva ya ha sido procesada correctamente. ¡Estamos deseando verte!</p>
+                <h2 style="color: {theme["text"]}; margin: 0 0 8px 0; font-size: 22px;">¡Hola, {client.name}!</h2>
+                <p style="color: {theme["muted"]}; font-size: 15px; line-height: 1.6; margin: 0 0 28px 0;">Nos alegra confirmarte que tu reserva ha sido procesada correctamente. ¡Estamos deseando verte!</p>
                 
-                <div style="background-color: #ffffff; border: 2px solid #fdf2f3; border-radius: 20px; padding: 30px; text-align: center;">
-                    <p style="margin: 0; color: #d9777f; font-weight: bold; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Detalles de la Cita</p>
-                    <p style="margin: 15px 0 5px 0; font-size: 22px; color: #5c4d4f; font-weight: 800;">{date_str}</p>
-                    <p style="margin: 0; font-size: 16px; color: #5c4d4f; font-weight: 600;">a las {time_str}</p>
-                    <div style="display: inline-block; background-color: #fdf2f3; color: #d9777f; padding: 8px 16px; border-radius: 10px; margin-top: 20px; font-weight: bold; font-size: 14px;">
-                        {service.name}
-                    </div>
-                    {location_card_html}
-                </div>
+                {appointment_card_html}
                 
-                <div style="margin-top: 35px; text-align: center; border-top: 1px solid #f3e8e9; padding-top: 25px;">
-                    <p style="margin: 0; color: #a49697; font-size: 13px; margin-bottom: 10px;">Si necesitas hacer algún cambio, llámanos lo antes posible o cancela tu cita online:</p>
-                    <a href="{frontend_url}/reservar/cancelar?id={appointment.id}" style="display: inline-block; border: 1px solid #d9777f; color: #d9777f; text-decoration: none; padding: 8px 16px; font-weight: bold; border-radius: 8px; font-size: 13px;">Cancelar mi cita</a>
+                <div style="margin-top: 32px; text-align: center; border-top: 1px solid {theme["border"]}; padding-top: 24px;">
+                    <p style="margin: 0 0 12px 0; color: {theme["muted"]}; font-size: 13px;">Si necesitas hacer algún cambio, llámanos lo antes posible o cancela tu cita online:</p>
+                    <a href="{frontend_url}/reservar/cancelar?id={appointment.id}" style="display: inline-block; border: 1px solid {theme["border"]}; color: {theme["text"]}; background-color: {theme["card_bg"]}; text-decoration: none; padding: 10px 20px; font-weight: 600; border-radius: 10px; font-size: 13px;">Cancelar mi cita</a>
                 </div>
                 """
-                send_email(client.email, subject, get_html_template(content, clinic_name, settings.clinic_phone), settings=settings)
+                send_email(client.email, subject, get_html_template(content, clinic_name, clinic_phone, logo_url=logo_url, theme=theme), settings=settings)
         
         elif type == 'reminder':
             # Flujo C: Recordatorio 24h
             if client.email:
-                subject = f"⏰ Recordatorio de cita mañana en {clinic_name}"
+                subject = f"Recordatorio de tu cita mañana en {clinic_name}"
                 content = f"""
-                <h2 style="color: #5c4d4f; margin-bottom: 5px;">¡Hola, {client.name}!</h2>
-                <p style="color: #887a7c; font-size: 15px; line-height: 1.5; margin-bottom: 30px;">Te escribimos para recordarte que tienes una cita con nosotros el día de mañana.</p>
+                <h2 style="color: {theme["text"]}; margin: 0 0 8px 0; font-size: 22px;">¡Hola, {client.name}!</h2>
+                <p style="color: {theme["muted"]}; font-size: 15px; line-height: 1.6; margin: 0 0 28px 0;">Te escribimos para recordarte que tienes una cita con nosotros el día de mañana.</p>
                 
-                <div style="background-color: #ffffff; border: 2px solid #fdf2f3; border-radius: 20px; padding: 30px; text-align: center;">
-                    <p style="margin: 0; color: #d9777f; font-weight: bold; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Detalles de la Cita</p>
-                    <p style="margin: 15px 0 5px 0; font-size: 22px; color: #5c4d4f; font-weight: 800;">{date_str}</p>
-                    <p style="margin: 0; font-size: 16px; color: #5c4d4f; font-weight: 600;">a las {time_str}</p>
-                    <div style="display: inline-block; background-color: #fdf2f3; color: #d9777f; padding: 8px 16px; border-radius: 10px; margin-top: 20px; font-weight: bold; font-size: 14px;">
-                        {service.name}
-                    </div>
-                    {location_card_html}
-                </div>
+                {appointment_card_html}
                 
-                <div style="margin-top: 35px; text-align: center; border-top: 1px solid #f3e8e9; padding-top: 25px;">
-                    <p style="margin: 0; color: #a49697; font-size: 13px; margin-bottom: 10px;">Si por algún motivo no puedes asistir, te pedimos que la canceles para liberar el hueco:</p>
-                    <a href="{frontend_url}/reservar/cancelar?id={appointment.id}" style="display: inline-block; border: 1px solid #d9777f; color: #d9777f; text-decoration: none; padding: 8px 16px; font-weight: bold; border-radius: 8px; font-size: 13px;">Cancelar mi cita</a>
+                <div style="margin-top: 32px; text-align: center; border-top: 1px solid {theme["border"]}; padding-top: 24px;">
+                    <p style="margin: 0 0 12px 0; color: {theme["muted"]}; font-size: 13px;">Si por algún motivo no puedes asistir, te pedimos que la canceles para liberar el hueco:</p>
+                    <a href="{frontend_url}/reservar/cancelar?id={appointment.id}" style="display: inline-block; border: 1px solid {theme["border"]}; color: {theme["text"]}; background-color: {theme["card_bg"]}; text-decoration: none; padding: 10px 20px; font-weight: 600; border-radius: 10px; font-size: 13px;">Cancelar mi cita</a>
                 </div>
                 """
-                send_email(client.email, subject, get_html_template(content, clinic_name, settings.clinic_phone), settings=settings)
+                send_email(client.email, subject, get_html_template(content, clinic_name, clinic_phone, logo_url=logo_url, theme=theme), settings=settings)
                 
         elif type == 'cancelled_by_client':
             # Flujo D: Aviso de cancelación para Admin
             admin_email = settings.clinic_email
             if admin_email:
-                subject = f"❌ Cita Cancelada: {client.name}"
+                subject = f"Cita Cancelada: {client.name}"
                 whatsapp_url = f"https://wa.me/{client.phone.replace(' ', '').replace('+', '')}?text=Hola%20{client.name.split(' ')[0]},%20he%20visto%20que%20has%20cancelado%20tu%20cita%20para%20{service.name}%20del%20día%20{date_str}.%20¿Te%20puedo%20ayudar%20a%20buscar%20otro%20hueco?"
                 
                 content = f"""
-                <h3 style="color: #444; margin-bottom: 20px;">Una clienta ha cancelado su cita.</h3>
-                <div style="background-color: #fff9fa; border-radius: 16px; padding: 25px; border: 1px solid #fde7e9;">
-                    <p style="margin: 0 0 10px 0; color: #dc2626; font-weight: bold; font-size: 13px;">CITA CANCELADA AUTOMÁTICAMENTE</p>
-                    <p style="margin: 0; font-size: 18px; color: #5c4d4f; font-weight: 700;">{client.name}</p>
-                    <p style="margin: 5px 0 0 0; color: #887a7c; font-size: 14px;">Teléfono: <b>{client.phone}</b></p>
+                <h2 style="color: {theme["text"]}; margin: 0 0 18px 0; font-size: 20px;">Un cliente ha cancelado su cita</h2>
+                <div style="background-color: {theme["bg"]}; border-radius: 16px; padding: 24px; border: 1px solid {theme["border"]};">
+                    <p style="margin: 0 0 10px 0; color: #b91c1c; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Cita cancelada automáticamente</p>
+                    <p style="margin: 0; font-size: 18px; color: {theme["text"]}; font-weight: 700;">{client.name}</p>
+                    <p style="margin: 5px 0 0 0; color: {theme["muted"]}; font-size: 14px;">Teléfono: <b>{client.phone}</b></p>
                     
-                    <div style="margin-top: 20px; padding-top: 20px; border-top: 1px dashed #f3c7cb;">
-                        <p style="margin: 0; color: #5c4d4f; font-size: 15px;"><b>Tratamiento:</b> <del>{service.name}</del></p>
-                        <p style="margin: 5px 0 0 0; color: #5c4d4f; font-size: 15px;"><b>Horario que ha quedado libre:</b> {date_str} a las {time_str}</p>
+                    <div style="margin-top: 18px; padding-top: 18px; border-top: 1px solid {theme["border"]};">
+                        <p style="margin: 0; color: {theme["text"]}; font-size: 15px;"><b>Tratamiento:</b> <del>{service.name}</del></p>
+                        <p style="margin: 6px 0 0 0; color: {theme["text"]}; font-size: 15px;"><b>Horario liberado:</b> {date_str} a las {time_str}</p>
                     </div>
                 </div>
-                <p style="margin-top: 30px; font-size: 14px; color: #887a7c; text-align: center; margin-bottom: 15px;">¿Quieres enviarle un WhatsApp para reagendar?</p>
+                <p style="margin-top: 26px; font-size: 14px; color: {theme["muted"]}; text-align: center; margin-bottom: 14px;">¿Quieres enviarle un WhatsApp para reagendar?</p>
                 <div style="text-align: center;">
-                    <a href="{whatsapp_url}" style="display: inline-block; background-color: #25D366; color: white; text-decoration: none; padding: 12px 24px; font-weight: bold; border-radius: 10px; font-size: 15px;">📲 Hablar por WhatsApp</a>
+                    <a href="{whatsapp_url}" style="display: inline-block; background-color: {theme["primary"]}; color: {theme["primary_fg"]}; text-decoration: none; padding: 12px 24px; font-weight: 700; border-radius: 12px; font-size: 14px;">Contactar por WhatsApp</a>
                 </div>
                 """
-                send_email(admin_email, subject, get_html_template(content, clinic_name, settings.clinic_phone), settings=settings)
+                send_email(admin_email, subject, get_html_template(content, clinic_name, clinic_phone, logo_url=logo_url, theme=theme), settings=settings)
 
             
     except Exception as e:
