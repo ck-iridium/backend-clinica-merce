@@ -403,7 +403,7 @@ def public_booking(request: Request, booking: schemas.PublicBookingRequest, back
                 print(f"[STRIPE] Error revirtiendo cita {appt.id}: {rollback_err}", flush=True)
             raise HTTPException(
                 status_code=502,
-                detail=f"No se pudo iniciar la pasarela de pago de Stripe: {str(e)}"
+                detail="No se pudo iniciar la pasarela de pago de Stripe. Por favor, contacta con la clínica."
             )
 
     # Si la cita requiere verificación OTP (cliente nuevo/no verificado):
